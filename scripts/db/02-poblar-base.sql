@@ -145,6 +145,17 @@ INSERT INTO franquicia (nombre) VALUES
   ('My Hero Academia'), ('Attack on Titan'), ('Hunter x Hunter'), ('Bleach'), ('Yu-Gi-Oh!'), ('Mitos y Leyendas')
 ON CONFLICT (nombre) DO NOTHING;
 
+-- Paneles de categoría del inicio (V18), sin imagen. Solo si no hay ninguno (no duplica los de la migración).
+INSERT INTO panel_inicio (titulo, url, orden)
+SELECT v.titulo, v.url, v.orden
+FROM (VALUES ('TCG Pokémon', '/catalogo/tcg?franquicia=Pokémon', 10),
+             ('Videojuegos', '/catalogo/venta-videojuegos',     20),
+             ('Figuras',     '/catalogo/figuras',               30),
+             ('Consolas',    '/catalogo/consolas',              40),
+             ('Accesorios',  '/catalogo/accesorios-consolas',   50),
+             ('Todo TCG',    '/catalogo/tcg',                   60)) AS v (titulo, url, orden)
+WHERE NOT EXISTS (SELECT 1 FROM panel_inicio);
+
 INSERT INTO usuario (email, nombre, password_hash, rol, es_anonimo, email_verificado_en)
 VALUES ('mostrador@primerplayer.cl', 'Venta en mostrador', NULL, 'CLIENTE', TRUE, now())
 ON CONFLICT (email) DO NOTHING;

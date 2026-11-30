@@ -1,8 +1,8 @@
 -- =====================================================================================================
 -- Primer Player · 03 · Datos base para operar (tienda real, sin datos de demostración)
 --
--- Repone lo mínimo para usar la aplicación desde cero, igual que las migraciones V6 y V13:
---   categorías, franquicias, configuración de inventario (umbral de stock bajo = 3)
+-- Repone lo mínimo para usar la aplicación desde cero, igual que las migraciones V6, V13 y V18:
+--   categorías, franquicias, paneles del inicio, configuración de inventario (umbral de stock bajo = 3)
 --   y el cliente anónimo de mostrador (necesario para ventas POS sin cliente registrado).
 -- NO crea productos, eventos, pedidos ni usuarios (salvo el de mostrador, que no puede iniciar sesión).
 --
@@ -38,6 +38,17 @@ INSERT INTO franquicia (nombre) VALUES
   ('Pokémon'), ('One Piece'), ('Naruto'), ('Dragon Ball'), ('Demon Slayer'), ('Jujutsu Kaisen'),
   ('My Hero Academia'), ('Attack on Titan'), ('Hunter x Hunter'), ('Bleach'), ('Yu-Gi-Oh!'), ('Mitos y Leyendas')
 ON CONFLICT (nombre) DO NOTHING;
+
+-- Paneles de categoría del inicio (V18), sin imagen. Solo si no hay ninguno.
+INSERT INTO panel_inicio (titulo, url, orden)
+SELECT v.titulo, v.url, v.orden
+FROM (VALUES ('TCG Pokémon', '/catalogo/tcg?franquicia=Pokémon', 10),
+             ('Videojuegos', '/catalogo/venta-videojuegos',     20),
+             ('Figuras',     '/catalogo/figuras',               30),
+             ('Consolas',    '/catalogo/consolas',              40),
+             ('Accesorios',  '/catalogo/accesorios-consolas',   50),
+             ('Todo TCG',    '/catalogo/tcg',                   60)) AS v (titulo, url, orden)
+WHERE NOT EXISTS (SELECT 1 FROM panel_inicio);
 
 INSERT INTO usuario (email, nombre, password_hash, rol, es_anonimo, email_verificado_en)
 VALUES ('mostrador@primerplayer.cl', 'Venta en mostrador', NULL, 'CLIENTE', TRUE, now())

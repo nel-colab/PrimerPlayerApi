@@ -385,6 +385,7 @@ primer-player-api/
 | `pagos` | ✅ Webpay Plus con `transbank-sdk-java` 6.2.1 (ambiente de integración; producción por variables de entorno) |
 | `pos` | ✅ Lectura por código de barras (la pistola es un teclado: GET común), venta de mostrador con pago mixto y anulación |
 | `caja` | ✅ Resumen del día con los pagos reales, cierre con historial de versiones y listado de cierres |
+| `inicio` | ✅ Contenido de la página de inicio: carrusel de banners (hasta 7, con imagen, ruta interna opcional y vigencia; el público ve solo los vigentes) y paneles de categoría (hasta 12, con título, ruta interna e imagen opcional a la izquierda o a la derecha) |
 | `media` | ✅ Subida de imágenes (MinIO, bucket público) y comprobantes de transferencia (bucket privado, URL firmada 5 min) |
 | `reportes` | ✅ Ventas del día con variación, por hora, por día del mes y por mes; métodos de pago y top 5 (solo ADMIN) |
 | `clientes` | ✅ Direcciones, favoritos y alertas de stock (aviso por correo al reponerse) |
@@ -446,6 +447,10 @@ muestra en cada inicio de sesión), así que no se necesita el *client secret*.
 | Archivos | `POST /admin/media/imagenes`, `/admin/media/comprobantes` (multipart `archivo`) · `GET /admin/media/comprobantes/{id}` | VENDEDOR, ADMIN |
 | Reportes | `GET /admin/reportes/dia`, `/por-hora`, `/por-dia`, `/por-mes` (JSON); `/por-dia` y `/por-mes` también exportan XLSX con `format=excel` o `Accept` de Excel | ADMIN |
 | Auditoría | `GET /admin/auditoria` | ADMIN |
+| Banners (público) | `GET /banners` (solo vigentes, por orden) | Público |
+| Banners (mantenedor) | `GET`, `POST /admin/banners` · `PUT`, `DELETE /admin/banners/{id}` (máx. 7: `banner-limit` 409) | ADMIN |
+| Paneles del inicio (público) | `GET /inicio/paneles` (por orden) | Público |
+| Paneles del inicio (mantenedor) | `GET`, `POST /admin/inicio/paneles` · `PUT`, `DELETE /admin/inicio/paneles/{id}` (máx. 12: `panel-limit` 409; `lado` = `izquierda` o `derecha`) | ADMIN |
 | Usuarios | `GET /admin/usuarios`, `/admin/usuarios/indicadores` · `PATCH …/{id}/rol` · `POST`/`DELETE …/{id}/baneo`, `…/{id}/lista-negra` · `POST …/{id}/restablecimiento-password`, `…/{id}/verificacion`, `…/{id}/cierre-sesiones` | ADMIN |
 
 Todos bajo `/api/v1`. El detalle de parámetros y respuestas está en Swagger UI.

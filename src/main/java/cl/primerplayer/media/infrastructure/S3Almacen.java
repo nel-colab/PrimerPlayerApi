@@ -71,7 +71,16 @@ class S3Almacen implements AlmacenObjetos, ApplicationRunner {
 
     @Override
     public String urlPublica(String bucket, String clave) {
-        return props.urlPublica().replaceAll("/+$", "") + "/" + bucket + "/" + clave;
+        return sinBarrasFinales(props.urlPublica()) + "/" + bucket + "/" + clave;
+    }
+
+    /** {@code "http://cdn/"} → {@code "http://cdn"}. Sin regex: lineal (la de {@code /+$} retrocede, java:S8786). */
+    static String sinBarrasFinales(String url) {
+        int fin = url.length();
+        while (fin > 0 && url.charAt(fin - 1) == '/') {
+            fin--;
+        }
+        return url.substring(0, fin);
     }
 
     @Override
