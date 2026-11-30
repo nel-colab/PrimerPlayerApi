@@ -31,10 +31,28 @@ class PagosService implements PagosMostrador, ConsultarPagosUseCase {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)   // la abre el POS, junto con el pedido y el stock
     public void registrar(long pedidoId, long total, List<PagoMostrador> lista, boolean confirmarVueltoDistinto) {
+        cobrar(pedidoId, total, lista, confirmarVueltoDistinto);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)   // la abre el POS, junto con el reembolso
+    public void registrarCambio(long pedidoId, long total, long montoCambio, List<PagoMostrador> lista,
+                                boolean confirmarVueltoDistinto) {
+        if (montoCambio < 0 || montoCambio > total) {
+            throw new IllegalArgumentException("montoCambio fuera de rango: " + montoCambio);
+        }
+        cobrar(pedidoId, total - montoCambio, lista, confirmarVueltoDistinto);
+        if (montoCambio > 0) {
+            pagos.insertarCambio(pedidoId, montoCambio, clock.instant());
+        }
+    }
+
+    /** Valida y registra pagos que deben sumar exactamente {@code total}. */
+    private void cobrar(long pedidoId, long total, List<PagoMostrador> lista, boolean confirmarVueltoDistinto) {
         List<PagoMostrador> recibidos = lista == null ? List.of() : lista;
         if (total == 0) {
             if (!recibidos.isEmpty()) {
-                throw new PagoInvalidoException("payments-mismatch", "Una venta de total $0 no lleva pagos.", null);
+                throw new PagoInvalidoException("payments-mismatch", "No queda nada por cobrar: no lleva pagos.", null);
             }
             return;
         }

@@ -17,6 +17,9 @@ public interface PagoRepositorio {
      */
     void insertarMostrador(long pedidoId, PagoMostrador pago, Long vuelto, long saldoAFavor, Instant ahora);
 
+    /** Pago {@code cambio}: parte de la venta de cambio cubierta con lo devuelto en un reembolso. */
+    void insertarCambio(long pedidoId, long monto, Instant ahora);
+
     List<PagoFila> dePedidos(Collection<Long> pedidoIds);
 
     record PagoFila(long pedidoId, PagoVista pago) {}

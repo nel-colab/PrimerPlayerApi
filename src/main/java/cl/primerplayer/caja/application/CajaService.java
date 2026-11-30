@@ -23,6 +23,8 @@ import cl.primerplayer.shared.api.ValidacionException;
 import cl.primerplayer.ventas.api.CanalPedido;
 import cl.primerplayer.ventas.api.ConsultarPedidosUseCase;
 import cl.primerplayer.ventas.api.PedidoVista;
+import cl.primerplayer.ventas.api.ReembolsosUseCase;
+import cl.primerplayer.ventas.api.ReembolsosUseCase.ReembolsoVista;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -33,6 +35,7 @@ class CajaService implements CajaUseCase {
     static final int MAX_PAGE_SIZE = 100;
 
     private final ConsultarPedidosUseCase pedidos;
+    private final ReembolsosUseCase reembolsos;
     private final CierreRepositorio cierres;
     private final ConsultarUsuarioUseCase usuarios;
     private final Clock clock;
@@ -64,13 +67,14 @@ class CajaService implements CajaUseCase {
         long esperado = fondoInicial + r.efectivoNeto();
         Instant ahora = clock.instant();
         Fila nueva = new Fila(fecha, fondoInicial, efectivoContado, r.efectivoNeto(), esperado, r.total(),
-                r.numeroVentas(), efectivoContado - esperado, r.subtotales(), obs, 1, usuarioId, ahora);
+                r.numeroVentas(), efectivoContado - esperado, r.subtotales(), r.totalReembolsos(), r.numeroReembolsos(),
+                r.reembolsos(), obs, 1, usuarioId, ahora);
 
         if (!cierres.insertar(nueva)) {   // ya estaba cerrada: se reemplaza guardando la versión anterior
             Fila anterior = cierres.porFecha(fecha, true).orElseThrow();
             cierres.reemplazar(anterior, new Fila(fecha, fondoInicial, efectivoContado, r.efectivoNeto(), esperado,
-                    r.total(), r.numeroVentas(), efectivoContado - esperado, r.subtotales(), obs,
-                    anterior.version() + 1, usuarioId, ahora));
+                    r.total(), r.numeroVentas(), efectivoContado - esperado, r.subtotales(), r.totalReembolsos(),
+                    r.numeroReembolsos(), r.reembolsos(), obs, anterior.version() + 1, usuarioId, ahora));
         }
         return aCierre(cierres.porFecha(fecha, false).orElseThrow());
     }
@@ -128,8 +132,27 @@ class CajaService implements CajaUseCase {
                 .sorted(Comparator.comparingInt(ProductoVendido::unidades).reversed()
                         .thenComparing(ProductoVendido::nombre))
                 .toList();
+
+        // Reembolsos del día: se restan el día en que ocurren (la venta original no cambia).
+        List<ReembolsoVista> devueltos = reembolsos.entre(desde, hasta);
+        long totalReembolsos = 0;
+        long efectivoDevuelto = 0;
+        Map<String, Long> porMedio = new TreeMap<>();
+        for (ReembolsoVista r : devueltos) {
+            totalReembolsos += r.montoItems();
+            if (r.montoCambio() > 0) {
+                porMedio.merge("cambio", r.montoCambio(), Long::sum);
+            }
+            if (r.montoReembolsado() > 0) {
+                porMedio.merge(r.medio(), r.montoReembolsado(), Long::sum);
+                if ("efectivo".equals(r.medio())) {
+                    efectivoDevuelto += r.montoReembolsado();
+                }
+            }
+        }
         return new ResumenDia(fecha, ventas.size(), unidades, total, totalTienda, totalWeb, subtotales, pagosEfectivo,
-                efectivoNeto, ordenados, cierre);
+                efectivoNeto - efectivoDevuelto, ordenados, devueltos.size(), totalReembolsos, porMedio,
+                efectivoDevuelto, total - totalReembolsos, cierre);
     }
 
     // ---------- mapeo ----------
@@ -142,7 +165,8 @@ class CajaService implements CajaUseCase {
         UsuarioResumen quien = personas.get(f.cerradoPor());
         String estado = f.diferencia() == 0 ? "cuadrada" : f.diferencia() > 0 ? "sobrante" : "faltante";
         return new Cierre(f.fecha(), f.fondoInicial(), f.efectivoContado(), f.efectivoNeto(), f.esperadoEnCaja(),
-                f.diferencia(), estado, f.totalVentas(), f.numeroVentas(), f.subtotales(), f.observaciones(),
+                f.diferencia(), estado, f.totalVentas(), f.numeroVentas(), f.subtotales(), f.totalReembolsos(),
+                f.numeroReembolsos(), f.reembolsos(), f.observaciones(),
                 f.version(), f.cerradoPor(), quien == null ? null : quien.nombre(), f.cerradoEn());
     }
 }

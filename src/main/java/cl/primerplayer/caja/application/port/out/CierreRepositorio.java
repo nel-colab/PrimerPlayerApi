@@ -23,5 +23,6 @@ public interface CierreRepositorio {
 
     record Fila(LocalDate fecha, long fondoInicial, long efectivoContado, long efectivoNeto, long esperadoEnCaja,
                 long totalVentas, int numeroVentas, long diferencia, Map<String, Long> subtotales,
+                long totalReembolsos, int numeroReembolsos, Map<String, Long> reembolsos,
                 String observaciones, int version, long cerradoPor, Instant cerradoEn) {}
 }

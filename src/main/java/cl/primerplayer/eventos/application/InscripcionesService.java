@@ -101,6 +101,20 @@ class InscripcionesService implements InscripcionesOperaciones, ConsultarInscrip
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)   // la abre el POS, junto con el reembolso
+    public void devolverCupos(long pedidoId, long eventoId, int cantidad) {
+        Instant ahora = clock.instant();
+        if (!inscripciones.devolverCupos(pedidoId, eventoId, cantidad, ahora)) {
+            if (!eventos.obtenerAdmin(eventoId).inicio().isAfter(ahora)) {
+                throw CuposInsuficientesException.pasado(0, eventoId);
+            }
+            throw new IllegalStateException("El pedido " + pedidoId + " no tiene " + cantidad
+                    + " cupos confirmados en el evento " + eventoId);
+        }
+        cupos.liberar(List.of(new LineaCupo(eventoId, cantidad)));
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public int cuposVigentes(long clienteId, long eventoId) {
         return inscripciones.cuposVigentes(clienteId, eventoId);

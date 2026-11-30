@@ -49,6 +49,12 @@ class PagoJdbcAdapter implements PagoRepositorio {
     }
 
     @Override
+    public void insertarCambio(long pedidoId, long monto, Instant ahora) {
+        jdbc.update("INSERT INTO pago (pedido_id, metodo, monto, creado_en) VALUES (?, 'cambio', ?, ?)",
+                pedidoId, monto, ahora.atOffset(ZoneOffset.UTC));
+    }
+
+    @Override
     public List<PagoFila> dePedidos(Collection<Long> pedidoIds) {
         // Los pagos webpay se completan con su transacción autorizada (no hay número de tarjeta completo en ninguna tabla).
         return jdbc.query("""

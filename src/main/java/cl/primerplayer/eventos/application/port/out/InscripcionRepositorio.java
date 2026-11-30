@@ -21,6 +21,14 @@ public interface InscripcionRepositorio {
 
     int cuposVigentes(long clienteId, long eventoId);
 
+    /**
+     * Devuelve {@code cantidad} cupos de la inscripción CONFIRMADA del pedido en el evento (UPDATE condicional atómico):
+     * baja la cantidad o, si se devuelven todos, la cancela. Solo si el evento aún no comienza.
+     *
+     * @return {@code false} si no se cumplió alguna condición
+     */
+    boolean devolverCupos(long pedidoId, long eventoId, int cantidad, Instant ahora);
+
     List<cl.primerplayer.eventos.api.ConsultarInscripcionesUseCase.InscripcionVista> delCliente(long clienteId, Instant ahora);
 
     List<cl.primerplayer.eventos.api.ConsultarInscripcionesUseCase.InscripcionVista> delEvento(long eventoId, Instant ahora);

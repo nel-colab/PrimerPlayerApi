@@ -86,7 +86,50 @@ class ReportesIntegracionTest {
             long e = pedido(LocalDate.of(2018, 7, 2), 11, 0, "tienda", "ENTREGADO", 4000);
             item(e, "product", producto, null, "Sobre 2018", 1, 4000);
             pago(e, "efectivo", 4000);
+            // DIA 19:00 — se devuelve 1 sobre de la venta de mostrador (5.000 en efectivo): cuenta el día en que ocurre
+            reembolso(a, DIA, 19, 5000);
+            // Otro mes (agosto): devolución de 1 sobre de la venta de julio
+            reembolso(e, LocalDate.of(2018, 8, 1), 10, 4000);
         });
+    }
+
+    /** Devuelve 1 unidad del primer producto del pedido, en efectivo. */
+    void reembolso(long pedido, LocalDate dia, int hora, long monto) {
+        var ts = dia.atTime(hora, 0).atZone(CHILE).toOffsetDateTime();
+        long item = jdbc.queryForObject("SELECT min(id) FROM pedido_item WHERE pedido_id = ? AND tipo = 'product'",
+                Long.class, pedido);
+        long r = jdbc.queryForObject("""
+                INSERT INTO reembolso (codigo, pedido_id, tipo, motivo, monto_items, monto_reembolsado, medio, usuario_id,
+                                       idempotency_key, idempotency_hash, creado_en)
+                VALUES (?, ?, 'DEVOLUCION', 'Falla', ?, ?, 'efectivo', ?, ?, repeat('0', 64), ?) RETURNING id""",
+                Long.class, "RT" + UUID.randomUUID().toString().substring(0, 10), pedido, monto, monto, vendedor.id(),
+                UUID.randomUUID(), ts);
+        jdbc.update("INSERT INTO reembolso_item (reembolso_id, pedido_item_id, cantidad, monto, estado) VALUES (?, ?, 1, ?, 'BUENO')",
+                r, item, monto);
+    }
+
+    @Test
+    void reembolsos_seRestanElDiaEnQueOcurren() throws Exception {
+        mvc.perform(get("/api/v1/admin/reportes/dia").param("fecha", DIA.toString())
+                        .header(HttpHeaders.AUTHORIZATION, admin.bearer()))
+                .andExpect(jsonPath("$.total").value(18000))               // la venta original no cambia
+                .andExpect(jsonPath("$.numeroReembolsos").value(1))
+                .andExpect(jsonPath("$.reembolsos").value(5000))
+                .andExpect(jsonPath("$.totalNeto").value(13000));
+        mvc.perform(get("/api/v1/admin/reportes/dia").param("fecha", DIA.minusDays(1).toString())
+                        .header(HttpHeaders.AUTHORIZATION, admin.bearer()))
+                .andExpect(jsonPath("$.reembolsos").value(0))
+                .andExpect(jsonPath("$.totalNeto").value(9000));
+        mvc.perform(get("/api/v1/admin/reportes/por-dia").param("mes", "2018-08")
+                        .header(HttpHeaders.AUTHORIZATION, admin.bearer()))
+                .andExpect(jsonPath("$.total").value(0))
+                .andExpect(jsonPath("$.reembolsos").value(4000))
+                .andExpect(jsonPath("$.totalNeto").value(-4000));
+        mvc.perform(get("/api/v1/admin/reportes/por-mes").param("anio", "2018")
+                        .header(HttpHeaders.AUTHORIZATION, admin.bearer()))
+                .andExpect(jsonPath("$.numeroReembolsos").value(2))
+                .andExpect(jsonPath("$.reembolsos").value(9000))
+                .andExpect(jsonPath("$.totalNeto").value(22000));
     }
 
     long pedido(LocalDate dia, int hora, int minuto, String canal, String estado, long total) {

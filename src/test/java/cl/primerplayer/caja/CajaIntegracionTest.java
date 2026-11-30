@@ -172,6 +172,67 @@ class CajaIntegracionTest {
                 .andExpect(jsonPath("$.content[?(@.date == '" + dia + "')].status").value("cuadrada"));
     }
 
+    long reembolso(long pedidoId, LocalDate dia, int hora, String tipo, long montoItems, long montoCambio, String medio,
+                   Long ventaCambio) {
+        var ts = dia.atTime(hora, 0).atZone(CHILE).toOffsetDateTime();
+        long item = jdbc.queryForObject("SELECT min(id) FROM pedido_item WHERE pedido_id = ?", Long.class, pedidoId);
+        long r = jdbc.queryForObject("""
+                INSERT INTO reembolso (codigo, pedido_id, tipo, motivo, monto_items, monto_cambio, monto_reembolsado,
+                                       medio, venta_cambio_id, usuario_id, idempotency_key, idempotency_hash, creado_en)
+                VALUES (?, ?, ?, 'Falla', ?, ?, ?, ?, ?, ?, ?, repeat('0', 64), ?) RETURNING id""", Long.class,
+                "RC" + UUID.randomUUID().toString().substring(0, 10), pedidoId, tipo, montoItems, montoCambio,
+                montoItems - montoCambio, medio, ventaCambio, vendedor.id(), UUID.randomUUID(), ts);
+        jdbc.update("INSERT INTO reembolso_item (reembolso_id, pedido_item_id, cantidad, monto, estado) VALUES (?, ?, 1, ?, 'BUENO')",
+                r, item, montoItems);
+        return r;
+    }
+
+    /**
+     * Día con ventas + una devolución en efectivo (5.000) y un cambio (6.000 devueltos: 5.000 pagan parte de una
+     * venta de cambio de 7.000, el cliente paga 2.000 en efectivo y se le devuelven 1.000 por transferencia).
+     */
+    @Test
+    void reembolsos_seRestanDelTotalYDelEfectivo() throws Exception {
+        LocalDate dia = diaConVentas();
+        long mostrador = jdbc.queryForObject("""
+                SELECT id FROM pedido WHERE canal = 'tienda' AND estado = 'ENTREGADO' AND creado_en >= ? AND creado_en < ?
+                """, Long.class, dia.atStartOfDay(CHILE).toOffsetDateTime(),
+                dia.plusDays(1).atStartOfDay(CHILE).toOffsetDateTime());
+        tx.executeWithoutResult(s -> {
+            reembolso(mostrador, dia, 16, "DEVOLUCION", 5000, 0, "efectivo", null);
+            long cambio = pedido(dia, 17, "tienda", "ENTREGADO", 7000);
+            item(cambio, "Sobre D", 1, 7000);
+            jdbc.update("INSERT INTO pago (pedido_id, metodo, monto) VALUES (?, 'cambio', 5000)", cambio);
+            efectivo(cambio, 2000, 2000);
+            reembolso(mostrador, dia, 17, "CAMBIO", 6000, 5000, "transferencia", cambio);   // sobran 1.000: transferencia
+        });
+
+        como(vendedor, get("/api/v1/admin/caja/" + dia))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sales").value(3))
+                .andExpect(jsonPath("$.total").value(29000))
+                .andExpect(jsonPath("$.byMethod.cambio").value(5000))
+                .andExpect(jsonPath("$.refunds").value(2))
+                .andExpect(jsonPath("$.refundsTotal").value(11000))
+                .andExpect(jsonPath("$.refundsByMethod.efectivo").value(5000))
+                .andExpect(jsonPath("$.refundsByMethod.cambio").value(5000))
+                .andExpect(jsonPath("$.refundsByMethod.transferencia").value(1000))
+                .andExpect(jsonPath("$.cashRefunded").value(5000))
+                .andExpect(jsonPath("$.cashNet").value(7000))            // 10.000 + 2.000 − 5.000 devueltos
+                .andExpect(jsonPath("$.netTotal").value(18000));
+
+        cerrar(dia, 50000, 57000, "Con reembolsos")
+                .andExpect(jsonPath("$.expectedCash").value(57000))
+                .andExpect(jsonPath("$.status").value("cuadrada"))
+                .andExpect(jsonPath("$.refundsTotal").value(11000))
+                .andExpect(jsonPath("$.refundCount").value(2))
+                .andExpect(jsonPath("$.refundsByMethod.efectivo").value(5000));
+        cerrar(dia, 50000, 57000, "Otra vez").andExpect(jsonPath("$.version").value(2));
+        assertThat(jdbc.queryForObject(
+                "SELECT (datos->>'totalReembolsos')::bigint FROM cierre_caja_version WHERE fecha = ? AND version = 1",
+                Long.class, dia)).isEqualTo(11000L);
+    }
+
     @Test
     void cierre_validaciones() throws Exception {
         LocalDate manana = LocalDate.now(CHILE).plusDays(1);

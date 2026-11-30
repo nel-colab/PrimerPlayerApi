@@ -24,6 +24,15 @@ public interface PagosMostrador {
     void registrar(long pedidoId, long total, List<PagoMostrador> pagos, boolean confirmarVueltoDistinto);
 
     /**
+     * Pagos de la venta de cambio de un reembolso: {@code montoCambio} lo cubre lo devuelto (pago {@code cambio}, que
+     * solo registra el servidor) y {@code pagos} deben sumar el resto ({@code total − montoCambio}; vacío si es 0).
+     *
+     * @throws PagoInvalidoException igual que {@link #registrar}
+     */
+    void registrarCambio(long pedidoId, long total, long montoCambio, List<PagoMostrador> pagos,
+                         boolean confirmarVueltoDistinto);
+
+    /**
      * Un pago de la venta. Los campos opcionales dependen del método:
      * boleta (débito, crédito, prepago), comprobante (transferencia), carta (cartas-tcg), efectivo recibido y vuelto.
      *

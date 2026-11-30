@@ -29,6 +29,15 @@ public interface InscripcionesOperaciones {
      */
     void liberar(long pedidoId, boolean porVencimiento);
 
+    /**
+     * Reembolso presencial de {@code cantidad} cupos de una inscripción confirmada del pedido: la inscripción baja su
+     * cantidad (o queda CANCELADA si se devuelven todos) y los cupos se liberan.
+     *
+     * @throws CuposInsuficientesException {@code event-past} si el evento ya comenzó (línea 0)
+     * @throws IllegalStateException si el pedido no tiene esa inscripción confirmada con cupos suficientes
+     */
+    void devolverCupos(long pedidoId, long eventoId, int cantidad);
+
     /** Cupos que el cliente ya tiene en el evento (inscripciones RESERVADA + CONFIRMADA), para el límite por cliente. */
     int cuposVigentes(long clienteId, long eventoId);
 }

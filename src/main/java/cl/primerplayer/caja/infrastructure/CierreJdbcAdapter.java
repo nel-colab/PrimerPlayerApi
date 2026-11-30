@@ -38,12 +38,13 @@ class CierreJdbcAdapter implements CierreRepositorio {
     public boolean insertar(Fila f) {
         return jdbc.update("""
                 INSERT INTO cierre_caja (fecha, fondo_inicial, efectivo_contado, efectivo_neto, esperado_en_caja,
-                                         total_ventas, numero_ventas, diferencia, subtotales, observaciones, version,
-                                         cerrado_por, cerrado_en)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, 1, ?, ?)
+                                         total_ventas, numero_ventas, diferencia, subtotales, total_reembolsos,
+                                         numero_reembolsos, reembolsos, observaciones, version, cerrado_por, cerrado_en)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, CAST(? AS jsonb), ?, 1, ?, ?)
                 ON CONFLICT (fecha) DO NOTHING
                 """, f.fecha(), f.fondoInicial(), f.efectivoContado(), f.efectivoNeto(), f.esperadoEnCaja(),
-                f.totalVentas(), f.numeroVentas(), f.diferencia(), json(f.subtotales()), f.observaciones(),
+                f.totalVentas(), f.numeroVentas(), f.diferencia(), json(f.subtotales()), f.totalReembolsos(),
+                f.numeroReembolsos(), json(f.reembolsos()), f.observaciones(),
                 f.cerradoPor(), f.cerradoEn().atOffset(ZoneOffset.UTC)) == 1;
     }
 
@@ -56,10 +57,11 @@ class CierreJdbcAdapter implements CierreRepositorio {
         jdbc.update("""
                 UPDATE cierre_caja SET fondo_inicial = ?, efectivo_contado = ?, efectivo_neto = ?, esperado_en_caja = ?,
                        total_ventas = ?, numero_ventas = ?, diferencia = ?, subtotales = CAST(? AS jsonb),
-                       observaciones = ?, version = ?, cerrado_por = ?, cerrado_en = ?
+                       total_reembolsos = ?, numero_reembolsos = ?, reembolsos = CAST(? AS jsonb), observaciones = ?, version = ?, cerrado_por = ?, cerrado_en = ?
                 WHERE fecha = ?
                 """, n.fondoInicial(), n.efectivoContado(), n.efectivoNeto(), n.esperadoEnCaja(), n.totalVentas(),
-                n.numeroVentas(), n.diferencia(), json(n.subtotales()), n.observaciones(), n.version(), n.cerradoPor(),
+                n.numeroVentas(), n.diferencia(), json(n.subtotales()), n.totalReembolsos(), n.numeroReembolsos(),
+                json(n.reembolsos()), n.observaciones(), n.version(), n.cerradoPor(),
                 n.cerradoEn().atOffset(ZoneOffset.UTC), n.fecha());
     }
 
@@ -81,6 +83,7 @@ class CierreJdbcAdapter implements CierreRepositorio {
         return new Fila(rs.getObject("fecha", LocalDate.class), rs.getLong("fondo_inicial"), rs.getLong("efectivo_contado"),
                 rs.getLong("efectivo_neto"), rs.getLong("esperado_en_caja"), rs.getLong("total_ventas"),
                 rs.getInt("numero_ventas"), rs.getLong("diferencia"), mapa(rs.getString("subtotales")),
+                rs.getLong("total_reembolsos"), rs.getInt("numero_reembolsos"), mapa(rs.getString("reembolsos")),
                 rs.getString("observaciones"), rs.getInt("version"), rs.getLong("cerrado_por"),
                 rs.getObject("cerrado_en", OffsetDateTime.class).toInstant());
     }
@@ -106,9 +109,11 @@ class CierreJdbcAdapter implements CierreRepositorio {
     private static String datos(Fila f) {
         return """
                 {"fondoInicial": %d, "efectivoContado": %d, "efectivoNeto": %d, "esperadoEnCaja": %d, \
-                "totalVentas": %d, "numeroVentas": %d, "diferencia": %d, "subtotales": %s, "observaciones": %s}"""
+                "totalVentas": %d, "numeroVentas": %d, "diferencia": %d, "subtotales": %s, "totalReembolsos": %d, \
+                "numeroReembolsos": %d, "reembolsos": %s, "observaciones": %s}"""
                 .formatted(f.fondoInicial(), f.efectivoContado(), f.efectivoNeto(), f.esperadoEnCaja(), f.totalVentas(),
-                        f.numeroVentas(), f.diferencia(), json(f.subtotales()), textoJson(f.observaciones()));
+                        f.numeroVentas(), f.diferencia(), json(f.subtotales()), f.totalReembolsos(),
+                        f.numeroReembolsos(), json(f.reembolsos()), textoJson(f.observaciones()));
     }
 
     private static String textoJson(String s) {

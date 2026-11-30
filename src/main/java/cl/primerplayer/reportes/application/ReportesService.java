@@ -25,6 +25,8 @@ import cl.primerplayer.shared.api.ValidacionException;
 import cl.primerplayer.ventas.api.CanalPedido;
 import cl.primerplayer.ventas.api.ConsultarPedidosUseCase;
 import cl.primerplayer.ventas.api.PedidoVista;
+import cl.primerplayer.ventas.api.ReembolsosUseCase;
+import cl.primerplayer.ventas.api.ReembolsosUseCase.ReembolsoVista;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -37,6 +39,7 @@ class ReportesService implements ReportesUseCase {
     private static final LocalDate HASTA_HISTORICO = LocalDate.of(2101, 1, 1);
 
     private final ConsultarPedidosUseCase pedidos;
+    private final ReembolsosUseCase reembolsos;
 
     @Override
     @Transactional(readOnly = true)
@@ -61,8 +64,10 @@ class ReportesService implements ReportesUseCase {
         }
         Double variacion = anterior == 0 ? null : BigDecimal.valueOf((total - anterior) * 100.0 / anterior)
                 .setScale(1, RoundingMode.HALF_UP).doubleValue();
+        List<ReembolsoVista> devueltos = devueltos(fecha, fecha.plusDays(1));
+        long reembolsado = montoDevuelto(devueltos);
         return new ReporteDia(fecha, total, anterior, variacion, hoy.size(), promedio(hoy), productos, eventos, tienda,
-                total - tienda, porMetodo(hoy), top(hoy));
+                total - tienda, porMetodo(hoy), top(hoy), devueltos.size(), reembolsado, total - reembolsado);
     }
 
     @Override
@@ -75,7 +80,8 @@ class ReportesService implements ReportesUseCase {
     @Transactional(readOnly = true)
     public ReportePeriodo porDia(YearMonth mes) {
         List<PedidoVista> lista = ventas(mes.atDay(1), mes.plusMonths(1).atDay(1));
-        return periodo(mes.toString(), lista, tramos(lista, 1, mes.lengthOfMonth(), ZonedDateTime::getDayOfMonth));
+        return periodo(mes.toString(), lista, devueltos(mes.atDay(1), mes.plusMonths(1).atDay(1)),
+                tramos(lista, 1, mes.lengthOfMonth(), ZonedDateTime::getDayOfMonth));
     }
 
     @Override
@@ -85,7 +91,9 @@ class ReportesService implements ReportesUseCase {
             throw new ValidacionException("anio", "Año fuera de rango.");
         }
         List<PedidoVista> lista = ventas(LocalDate.of(anio, 1, 1), LocalDate.of(anio + 1, 1, 1));
-        return periodo(String.valueOf(anio), lista, tramos(lista, 1, 12, ZonedDateTime::getMonthValue));
+        return periodo(String.valueOf(anio), lista,
+                devueltos(LocalDate.of(anio, 1, 1), LocalDate.of(anio + 1, 1, 1)),
+                tramos(lista, 1, 12, ZonedDateTime::getMonthValue));
     }
 
     @Override
@@ -112,8 +120,21 @@ class ReportesService implements ReportesUseCase {
         return pedidos.validasEntre(d, h);
     }
 
-    private static ReportePeriodo periodo(String nombre, List<PedidoVista> lista, List<Tramo> tramos) {
-        return new ReportePeriodo(nombre, total(lista), lista.size(), promedio(lista), tramos, porMetodo(lista), top(lista));
+    private static ReportePeriodo periodo(String nombre, List<PedidoVista> lista, List<ReembolsoVista> devueltos,
+                                          List<Tramo> tramos) {
+        long reembolsado = montoDevuelto(devueltos);
+        return new ReportePeriodo(nombre, total(lista), lista.size(), promedio(lista), tramos, porMetodo(lista), top(lista),
+                devueltos.size(), reembolsado, total(lista) - reembolsado);
+    }
+
+    /** Reembolsos y cambios de {@code [desde, hasta)} en días de Chile: se restan el día en que ocurren. */
+    private List<ReembolsoVista> devueltos(LocalDate desde, LocalDate hasta) {
+        return reembolsos.entre(desde.atStartOfDay(FechasTienda.ZONA).toInstant(),
+                hasta.atStartOfDay(FechasTienda.ZONA).toInstant());
+    }
+
+    private static long montoDevuelto(List<ReembolsoVista> lista) {
+        return lista.stream().mapToLong(ReembolsoVista::montoItems).sum();
     }
 
     private static List<Tramo> tramos(List<PedidoVista> lista, int desde, int hasta, ToIntFunction<ZonedDateTime> clave) {

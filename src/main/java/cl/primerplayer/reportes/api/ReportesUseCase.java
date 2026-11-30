@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 
-/** Puerto de entrada: reportes de ventas (solo ventas válidas: PAGADO, LISTO_RETIRO, ENTREGADO). */
+/** Puerto de entrada: reportes de ventas (solo ventas válidas: PAGADO, LISTO_RETIRO, ENTREGADO), con los reembolsos del período. */
 public interface ReportesUseCase {
 
     ReporteDia dia(LocalDate fecha);
@@ -21,17 +21,22 @@ public interface ReportesUseCase {
 
     /**
      * @param variacion % contra el día anterior (una decimal); {@code null} si el día anterior no tuvo ventas
-     * @param porMetodo en pago mixto cada método aporta solo su parte; las ventas web aparecen como {@code webpay}
+     * @param porMetodo  en pago mixto cada método aporta solo su parte; las ventas web aparecen como {@code webpay}
+     * @param reembolsos valor de lo devuelto en los reembolsos y cambios del día (se restan el día en que ocurren)
+     * @param totalNeto  {@code total − reembolsos}
      */
     record ReporteDia(LocalDate fecha, long total, long totalDiaAnterior, Double variacion, int ordenes,
                       long ticketPromedio, long montoProductos, long montoEventos, long totalTienda, long totalWeb,
-                      List<PorMetodo> porMetodo, List<Top> top5) {}
+                      List<PorMetodo> porMetodo, List<Top> top5, int numeroReembolsos, long reembolsos,
+                      long totalNeto) {}
 
     /** @param tramo hora (0..23), día del mes (1..31) o mes (1..12) */
     record Tramo(int tramo, int ordenes, long monto) {}
 
+    /** @param reembolsos valor de lo devuelto en el período; {@code totalNeto = total − reembolsos} */
     record ReportePeriodo(String periodo, long total, int ordenes, long ticketPromedio, List<Tramo> tramos,
-                          List<PorMetodo> porMetodo, List<Top> top5) {}
+                          List<PorMetodo> porMetodo, List<Top> top5, int numeroReembolsos, long reembolsos,
+                          long totalNeto) {}
 
     record ReporteHistorico(long total, int ordenes, long ticketPromedio, List<MesHistorico> meses) {}
 
