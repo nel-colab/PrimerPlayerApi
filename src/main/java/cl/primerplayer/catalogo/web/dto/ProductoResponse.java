@@ -32,5 +32,17 @@ public record ProductoResponse(
         @Schema(description = "Hay una edición de un vendedor esperando aprobación; estos datos son los aprobados.")
         boolean cambioPendiente,
         int version,
-        Instant actualizadoEn) {
+        Instant actualizadoEn,
+        @Schema(description = "Descuento vigente (precio sigue siendo el normal); null si no hay") Oferta oferta) {
+
+    /** Descuento vigente: el POS cobra {@code oferta.precio}. */
+    public record Oferta(int porcentaje, long precio, Instant hasta) {}
+
+    /** Estático: MapStruct tomaría un método de instancia como "setter fluido". */
+    public static ProductoResponse conOferta(ProductoResponse r, cl.primerplayer.catalogo.api.Oferta o) {
+        return o == null ? r : new ProductoResponse(r.id, r.nombre, r.descripcion, r.precio, r.categoria, r.tipo,
+                r.idioma, r.marca, r.plataforma, r.franquicia, r.linea, r.codigoBarras, r.limitePorUsuario, r.stock,
+                r.fecha, r.publicado, r.imagen, r.imagenes, r.aprobacion, r.cambioPendiente, r.version, r.actualizadoEn,
+                new Oferta(o.porcentaje(), o.precioOferta(), o.hasta()));
+    }
 }
