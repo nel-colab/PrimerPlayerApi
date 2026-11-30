@@ -4,6 +4,7 @@
  */
 @org.springframework.modulith.ApplicationModule(
     displayName = "Auditoría",
-    allowedDependencies = { "shared", "identidad :: api", "identidad :: events", "catalogo :: events" }
+    allowedDependencies = { "shared", "identidad :: api", "identidad :: events", "catalogo :: events",
+                            "ventas :: events" }
 )
 package cl.primerplayer.auditoria;

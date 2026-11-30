@@ -56,6 +56,7 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
 
     private final VentaWebRepositorio pedidos;
     private final PedidoRepositorio pedidosLectura;
+    private final cl.primerplayer.ventas.application.port.out.ReembolsoRepositorio reembolsos;
     private final ConsultarPedidosUseCase consultas;
     private final ConsultarCatalogoPublicoUseCase catalogo;
     private final ConsultarEventosUseCase eventos;
@@ -66,7 +67,9 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
     private final Duration reserva;
     private final org.springframework.context.ApplicationEventPublisher eventosPublicados;
 
-    VentaWebService(VentaWebRepositorio pedidos, PedidoRepositorio pedidosLectura, ConsultarPedidosUseCase consultas,
+    VentaWebService(VentaWebRepositorio pedidos, PedidoRepositorio pedidosLectura,
+                    cl.primerplayer.ventas.application.port.out.ReembolsoRepositorio reembolsos,
+                    ConsultarPedidosUseCase consultas,
                     ConsultarCatalogoPublicoUseCase catalogo, ConsultarEventosUseCase eventos,
                     InscripcionesOperaciones inscripciones, InventarioOperaciones inventario,
                     ConsultarUsuarioUseCase usuarios, Clock clock,
@@ -75,6 +78,7 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
         this.eventosPublicados = eventosPublicados;
         this.pedidos = pedidos;
         this.pedidosLectura = pedidosLectura;
+        this.reembolsos = reembolsos;
         this.consultas = consultas;
         this.catalogo = catalogo;
         this.eventos = eventos;
@@ -135,6 +139,10 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
                 .orElseThrow(() -> new RecursoNoEncontradoException("La venta no existe."));
         if (p.canal() != CanalPedido.TIENDA) {
             throw new EstadoPedidoInvalidoException("Solo se anulan ventas de mostrador; los pedidos web se reembolsan.");
+        }
+        if (reembolsos.participaEnReembolso(p.id())) {   // anular repondría dos veces lo ya devuelto
+            throw new EstadoPedidoInvalidoException(
+                    "La venta %s tiene reembolsos o es un cambio: no se puede anular.".formatted(codigo));
         }
         if (!Pedido.puedePasar(p.estado(), EstadoPedido.ANULADO)
                 || !pedidosLectura.cambiarEstado(p.id(), p.estado(), EstadoPedido.ANULADO, clock.instant())) {

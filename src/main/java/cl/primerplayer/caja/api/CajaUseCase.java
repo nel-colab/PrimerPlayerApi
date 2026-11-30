@@ -25,18 +25,25 @@ public interface CajaUseCase {
     Pagina<Cierre> cierres(int page, int size);
 
     /**
-     * @param subtotales   monto por método de pago (en pago mixto, cada método aporta solo su parte)
-     * @param efectivoNeto Σ(efectivo recibido − vuelto entregado) de las ventas de mostrador
-     * @param totalWeb     ventas web del día (no pasan por la caja física)
+     * @param subtotales       monto por método de pago (en pago mixto, cada método aporta solo su parte; {@code cambio}
+     *                         = parte de una venta de cambio cubierta con lo devuelto)
+     * @param efectivoNeto     Σ(efectivo recibido − vuelto entregado) de las ventas de mostrador − efectivo devuelto
+     *                         en reembolsos
+     * @param totalWeb         ventas web del día (no pasan por la caja física)
+     * @param totalReembolsos  valor de lo devuelto en los reembolsos del día (precio original)
+     * @param reembolsos       lo devuelto por medio ({@code efectivo}, …, {@code cambio} = lo que pagó un cambio)
+     * @param efectivoDevuelto dinero en efectivo que salió de la caja por reembolsos
+     * @param totalNeto        {@code total − totalReembolsos}
      */
     record ResumenDia(LocalDate fecha, int numeroVentas, int unidades, long total, long totalTienda, long totalWeb,
                       Map<String, Long> subtotales, int pagosEfectivo, long efectivoNeto,
-                      List<ProductoVendido> productos, Cierre cierre) {}
+                      List<ProductoVendido> productos, int numeroReembolsos, long totalReembolsos,
+                      Map<String, Long> reembolsos, long efectivoDevuelto, long totalNeto, Cierre cierre) {}
 
     record ProductoVendido(String tipo, long itemId, String nombre, int unidades, long monto) {}
 
     /** @param estado {@code cuadrada} (diferencia 0), {@code sobrante} (&gt; 0) o {@code faltante} (&lt; 0) */
     record Cierre(LocalDate fecha, long fondoInicial, long efectivoContado, long efectivoNeto, long esperadoEnCaja,
                   long diferencia, String estado, long totalVentas, int numeroVentas, Map<String, Long> subtotales,
-                  String observaciones, int version, long cerradoPorId, String cerradoPor, Instant cerradoEn) {}
+                  long totalReembolsos, int numeroReembolsos, Map<String, Long> reembolsos, String observaciones, int version, long cerradoPorId, String cerradoPor, Instant cerradoEn) {}
 }

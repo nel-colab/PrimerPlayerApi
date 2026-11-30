@@ -84,10 +84,15 @@ class PosController {
     }
 
     private static List<PagoMostrador> pagos(VentaPosRequest req) {
-        if (req.pagos() == null) {
+        return pagos(req.pagos());
+    }
+
+    /** Pagos del formato {@code Payment} del frontend al de pagos. */
+    static List<PagoMostrador> pagos(List<VentaPosRequest.Pago> lista) {
+        if (lista == null) {
             return List.of();
         }
-        return req.pagos().stream().map(p -> {
+        return lista.stream().map(p -> {
             var d = p.details();
             var c = d == null ? null : d.tcgCard();
             return new PagoMostrador(p.method(), p.amount(),
@@ -97,7 +102,7 @@ class PosController {
         }).toList();
     }
 
-    private static UUID clave(String valor) {
+    static UUID clave(String valor) {
         if (valor == null || valor.isBlank()) {
             throw new ValidacionException("Idempotency-Key", "Falta el encabezado Idempotency-Key (un UUID por venta).");
         }

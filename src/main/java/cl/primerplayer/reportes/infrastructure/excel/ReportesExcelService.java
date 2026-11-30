@@ -24,16 +24,18 @@ public class ReportesExcelService {
 
     public byte[] exportarReporteMes(ReportePeriodo reporte, int anio, int mes) {
         return exportar(reporte, "Resumen del mes", "Por día",
-                new String[] { "Mes", "Total ventas", "Nº pedidos", "Promedio" },
-                new Object[] { reporte.periodo(), reporte.total(), reporte.ordenes(), reporte.ticketPromedio() },
+                new String[] { "Mes", "Total ventas", "Nº pedidos", "Promedio", "Reembolsos", "Ventas netas" },
+                new Object[] { reporte.periodo(), reporte.total(), reporte.ordenes(), reporte.ticketPromedio(),
+                        reporte.reembolsos(), reporte.totalNeto() },
                 new String[] { "Día", "Total", "Pedidos", "Promedio" },
                 reporte.tramos(), false);
     }
 
     public byte[] exportarReporteAnio(ReportePeriodo reporte, int anio) {
         return exportar(reporte, "Resumen del año", "Por mes",
-                new String[] { "Año", "Total ventas", "Nº pedidos", "Promedio" },
-                new Object[] { anio, reporte.total(), reporte.ordenes(), reporte.ticketPromedio() },
+                new String[] { "Año", "Total ventas", "Nº pedidos", "Promedio", "Reembolsos", "Ventas netas" },
+                new Object[] { anio, reporte.total(), reporte.ordenes(), reporte.ticketPromedio(),
+                        reporte.reembolsos(), reporte.totalNeto() },
                 new String[] { "Mes", "Nombre", "Total", "Pedidos", "Promedio" },
                 reporte.tramos(), true);
     }

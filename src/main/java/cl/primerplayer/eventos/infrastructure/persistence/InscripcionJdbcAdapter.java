@@ -107,6 +107,22 @@ class InscripcionJdbcAdapter implements InscripcionRepositorio {
     }
 
     @Override
+    public boolean devolverCupos(long pedidoId, long eventoId, int cantidad, Instant ahora) {
+        // Si se devuelven todos los cupos la inscripción queda CANCELADA (conserva su cantidad como historial);
+        // si no, solo baja la cantidad. Un solo UPDATE condicional: el evento aún no comienza.
+        return jdbc.update("""
+                UPDATE inscripcion i
+                SET cantidad = CASE WHEN i.cantidad = ? THEN i.cantidad ELSE i.cantidad - ? END,
+                    estado = CASE WHEN i.cantidad = ? THEN 'CANCELADA' ELSE i.estado END,
+                    cancelada_en = CASE WHEN i.cantidad = ? THEN ? ELSE i.cancelada_en END
+                FROM evento e
+                WHERE i.pedido_id = ? AND i.evento_id = ? AND i.estado = 'CONFIRMADA' AND i.cantidad >= ?
+                  AND e.id = i.evento_id AND e.fecha_hora > ?
+                """, cantidad, cantidad, cantidad, cantidad, AgendaYCuposJdbcAdapter.utc(ahora), pedidoId, eventoId,
+                cantidad, AgendaYCuposJdbcAdapter.utc(ahora)) == 1;
+    }
+
+    @Override
     public int cuposVigentes(long clienteId, long eventoId) {
         Integer total = jdbc.queryForObject("""
                 SELECT coalesce(sum(cantidad), 0) FROM inscripcion

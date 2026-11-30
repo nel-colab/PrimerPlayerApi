@@ -32,7 +32,8 @@ class CierreJdbcAdapterTest {
 
     static Fila fila(String observaciones, int version) {
         return new Fila(DIA, 50_000, 170_000, 120_000, 170_000, 300_000, 12, 0,
-                new TreeMap<>(Map.of("debito", 180_000L, "efectivo", 120_000L)), observaciones, version, 3, CERRADO);
+                new TreeMap<>(Map.of("debito", 180_000L, "efectivo", 120_000L)), 5_000, 1,
+                new TreeMap<>(Map.of("efectivo", 5_000L)), observaciones, version, 3, CERRADO);
     }
 
     List<Object[]> llamadas() {
@@ -67,6 +68,7 @@ class CierreJdbcAdapterTest {
         assertThat(datos)
                 .contains("\"fondoInicial\": 50000")
                 .contains("\"subtotales\": {\"debito\": 180000, \"efectivo\": 120000}")
+                .contains("\"totalReembolsos\": 5000, \"numeroReembolsos\": 1, \"reembolsos\": {\"efectivo\": 5000}")
                 .endsWith("\"observaciones\": \"Faltó \\\"vuelto\\\"\\ten\\r\\ncaja \\\\ ok\\u0002\"}");
         assertThat(llamadas.get(1)).contains(2, "corregido");
     }

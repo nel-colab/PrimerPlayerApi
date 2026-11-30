@@ -30,6 +30,10 @@ class PagosServiceTest {
             insertados.add(new Insertado(pago, vuelto, saldo));
         }
 
+        final List<Long> cambios = new ArrayList<>();
+
+        @Override public void insertarCambio(long pedidoId, long monto, Instant ahora) { cambios.add(monto); }
+
         @Override public List<PagoFila> dePedidos(Collection<Long> pedidoIds) { return List.of(); }
     }
 
@@ -143,5 +147,41 @@ class PagosServiceTest {
         }
         assertThatThrownBy(() -> service.registrar(1, 1000, List.of(debito(0, "B")), false))
                 .isInstanceOf(ValidacionException.class);
+    }
+
+    // ---------- venta de cambio (reembolso) ----------
+
+    @Test
+    void cambio_loDevueltoCubreTodo_sinPagosExtra() {
+        service.registrarCambio(1, 8000, 8000, List.of(), false);
+        assertThat(repo.cambios).containsExactly(8000L);
+        assertThat(repo.insertados).isEmpty();
+    }
+
+    @Test
+    void cambio_conCobroExtra_enEfectivo() {
+        service.registrarCambio(1, 12000, 8000, List.of(efectivo(4000, 5000, null)), false);
+        assertThat(repo.cambios).containsExactly(8000L);
+        assertThat(repo.insertados).singleElement().satisfies(i -> assertThat(i.vuelto()).isEqualTo(1000));
+    }
+
+    @Test
+    void cambio_sinLoDevuelto_soloPagos() {
+        service.registrarCambio(1, 5000, 0, List.of(debito(5000, "B-9")), false);
+        assertThat(repo.cambios).isEmpty();
+        assertThat(repo.insertados).hasSize(1);
+    }
+
+    @Test
+    void cambio_extraQueNoCuadra_oPagosSobrantes() {
+        assertThatThrownBy(() -> service.registrarCambio(1, 12000, 8000, List.of(debito(3000, "B")), false))
+                .satisfies(t -> assertThat(code(t)).isEqualTo("payments-mismatch"));
+        assertThatThrownBy(() -> service.registrarCambio(1, 8000, 8000, List.of(debito(1000, "B")), false))
+                .satisfies(t -> assertThat(code(t)).isEqualTo("payments-mismatch"));
+        assertThatThrownBy(() -> service.registrarCambio(1, 8000, 9000, List.of(), false))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.registrarCambio(1, 8000, -1, List.of(), false))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(repo.cambios).isEmpty();
     }
 }
