@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import cl.primerplayer.reportes.api.ReportesUseCase;
 import cl.primerplayer.reportes.api.ReportesUseCase.ReporteDia;
+import cl.primerplayer.reportes.api.ReportesUseCase.ReporteHistorico;
 import cl.primerplayer.reportes.api.ReportesUseCase.ReportePeriodo;
 import cl.primerplayer.reportes.api.ReportesUseCase.Tramo;
 import cl.primerplayer.reportes.infrastructure.excel.ReportesExcelService;
@@ -97,6 +98,12 @@ class ReportesController {
             return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(reporte);
         }
         return excel(reportesExcel.exportarReporteAnio(reporte, periodo), reportesExcel.nombreArchivoAnio(periodo));
+    }
+
+    @GetMapping("/historico")
+    @Operation(summary = "Histórico: todas las ventas válidas por año y mes (solo meses con ventas)")
+    ReporteHistorico historico() {
+        return reportes.historico();
     }
 
     private static int required(Integer valor, String campo) {

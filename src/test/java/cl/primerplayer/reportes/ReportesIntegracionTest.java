@@ -161,6 +161,25 @@ class ReportesIntegracionTest {
     }
 
     @Test
+    void historico_porAnioYMesSoloMesesConVentas() throws Exception {
+        // La base es compartida con otras pruebas: se verifican los meses de 2018 que siembra esta clase
+        mvc.perform(get("/api/v1/admin/reportes/historico").header(HttpHeaders.AUTHORIZATION, admin.bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meses[?(@.anio == 2018 && @.mes == 3)].ordenes").value(3))
+                .andExpect(jsonPath("$.meses[?(@.anio == 2018 && @.mes == 3)].monto").value(27000))
+                .andExpect(jsonPath("$.meses[?(@.anio == 2018 && @.mes == 7)].monto").value(4000))
+                .andExpect(jsonPath("$.meses[?(@.anio == 2018 && @.mes == 5)]", hasSize(0)))   // sin ventas: no aparece
+                .andExpect(jsonPath("$.meses[0].anio").value(2018))                            // orden cronológico
+                .andExpect(jsonPath("$.meses[0].mes").value(3))
+                .andExpect(jsonPath("$.total").isNumber())
+                .andExpect(jsonPath("$.ticketPromedio").isNumber());
+
+        mvc.perform(get("/api/v1/admin/reportes/historico")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/admin/reportes/historico").header(HttpHeaders.AUTHORIZATION, vendedor.bearer()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void porDiaYPorMes_exportanExcelPorParametroYNegociacion() throws Exception {
         var mensual = mvc.perform(get("/api/v1/admin/reportes/por-dia")
                         .param("year", "2018").param("month", "3").param("format", "excel")

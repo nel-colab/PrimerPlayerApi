@@ -16,6 +16,9 @@ public interface ReportesUseCase {
 
     ReportePeriodo porMes(int anio);
 
+    /** Todas las ventas válidas agrupadas por año y mes (hora de Chile); solo los meses con ventas, en orden. */
+    ReporteHistorico historico();
+
     /**
      * @param variacion % contra el día anterior (una decimal); {@code null} si el día anterior no tuvo ventas
      * @param porMetodo en pago mixto cada método aporta solo su parte; las ventas web aparecen como {@code webpay}
@@ -29,6 +32,10 @@ public interface ReportesUseCase {
 
     record ReportePeriodo(String periodo, long total, int ordenes, long ticketPromedio, List<Tramo> tramos,
                           List<PorMetodo> porMetodo, List<Top> top5) {}
+
+    record ReporteHistorico(long total, int ordenes, long ticketPromedio, List<MesHistorico> meses) {}
+
+    record MesHistorico(int anio, int mes, int ordenes, long monto) {}
 
     /** @param ordenes ventas que usaron el método (una venta mixta cuenta en cada método que usó) */
     record PorMetodo(String metodo, int ordenes, long monto) {}
