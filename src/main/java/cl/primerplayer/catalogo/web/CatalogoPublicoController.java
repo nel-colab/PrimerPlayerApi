@@ -31,6 +31,7 @@ class CatalogoPublicoController {
     private final ConsultarCategoriasUseCase categorias;
     private final ConsultarCatalogoPublicoUseCase catalogo;
     private final CatalogoWebMapper mapper;
+    private final cl.primerplayer.catalogo.api.DescuentosUseCase descuentos;
 
     @GetMapping("/categorias")
     @Operation(summary = "Árbol de categorías {slug, titulo, hoja, hijos[]}")
@@ -69,6 +70,18 @@ class CatalogoPublicoController {
                 franquicia, linea, OrdenCatalogo.deParametro(sort), page, size);
         return mapper.toPagina(catalogo.buscar(filtro));
     }
+
+    @GetMapping("/ofertas")
+    @Operation(summary = "Productos con descuento vigente (franja de la home)",
+            description = "Del que termina antes al que termina después. terminaPrimero es el término más próximo "
+                    + "(para el temporizador); null si no hay ofertas.")
+    OfertasResponse ofertas() {
+        var o = descuentos.ofertas();
+        return new OfertasResponse(cl.primerplayer.shared.api.FechasTienda.enZona(o.terminaPrimero()),
+                o.productos().stream().map(mapper::toPublico).toList());
+    }
+
+    record OfertasResponse(java.time.OffsetDateTime terminaPrimero, List<ProductoPublicoResponse> productos) {}
 
     @GetMapping("/productos/destacados")
     @Operation(summary = "Productos más populares")

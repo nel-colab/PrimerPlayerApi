@@ -13,6 +13,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import cl.primerplayer.catalogo.events.DescuentoEnRevision;
 import cl.primerplayer.catalogo.events.ProductoEnRevision;
 import cl.primerplayer.clientes.events.AlertaStockDisparada;
 import cl.primerplayer.identidad.api.ConsultarUsuarioUseCase;
@@ -229,6 +230,51 @@ class CorreosService {
             enviarUnaVez(admin.email(), "producto-en-revision", referencia, m);
         }
     }
+
+    /**
+     * Aviso a cada ADMIN: un vendedor propuso un descuento nuevo o un cambio de %. Uno por destinatario, descuento y
+     * porcentaje propuesto: si vuelve a proponer otro %, llega otro aviso.
+     */
+    @Async
+    @TransactionalEventListener
+    void alQuedarDescuentoEnRevision(DescuentoEnRevision e) {
+        List<UsuarioResumen> admins = usuarios.administradoresActivos();
+        if (admins.isEmpty()) {
+            log.warn("Descuento {} espera aprobación y no hay administradores activos a quienes avisar", e.descuentoId());
+            return;
+        }
+        String vendedor = Optional.ofNullable(usuarios.buscarPorIds(List.of(e.solicitadoPor())).get(e.solicitadoPor()))
+                .map(UsuarioResumen::nombre).orElse("Un vendedor");
+        String vigencia = FECHA_HORA.format(e.inicio().atZone(FechasTienda.ZONA)) + " al "
+                + FECHA_HORA.format(e.termino().atZone(FechasTienda.ZONA));
+        boolean nuevo = e.porcentajeActual() == null;
+        String referencia = "descuento-" + e.descuentoId() + "-pct-" + e.porcentajePropuesto();
+        for (UsuarioResumen admin : admins) {
+            MensajeCorreo m = new MensajeCorreo(
+                    (nuevo ? "Descuento por aprobar: " : "Cambio de descuento por aprobar: ") + e.productoNombre(),
+                    vendedor + (nuevo ? " propuso un descuento" : " propuso cambiar un descuento")
+                            + " que espera tu aprobación.",
+                    nuevo ? "Descuento por aprobar" : "Cambio de descuento por aprobar",
+                    saludo(admin.nombre()),
+                    List.of(nuevo
+                            ? vendedor + " propuso un descuento de " + e.porcentajePropuesto() + " %. El producto "
+                                    + "seguirá a su precio normal hasta que lo apruebes."
+                            : vendedor + " propuso cambiar el descuento de " + e.porcentajeActual() + " % a "
+                                    + e.porcentajePropuesto() + " %. Sigue rigiendo el " + e.porcentajeActual()
+                                    + " % hasta que lo apruebes."),
+                    new Destacado("Quedaría en", clp(e.precioPropuesto()), false,
+                            "Precio normal: " + clp(e.precioNormal()) + " · −" + e.porcentajePropuesto() + " %"),
+                    List.of(new Detalle("Producto", e.productoNombre()),
+                            new Detalle("Vigencia", vigencia),
+                            new Detalle("Solicitado por", vendedor)),
+                    List.of(),
+                    "Apruébalo o recházalo en el panel de administración, en «Descuentos».");
+            enviarUnaVez(admin.email(), "descuento-en-revision", referencia, m);
+        }
+    }
+
+    private static final java.time.format.DateTimeFormatter FECHA_HORA =
+            java.time.format.DateTimeFormatter.ofPattern("d/M/yyyy HH:mm");
 
     // ---------- formato ----------
 

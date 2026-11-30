@@ -23,5 +23,9 @@ public record ProductoPublicoResponse(
         int popularidad,
         @Schema(description = "Fecha de ingreso") LocalDate fecha,
         @Schema(description = "URL de la portada") String imagen,
-        List<String> imagenes) {
+        List<String> imagenes,
+        @Schema(description = "Con descuento vigente: precio sin descuento (precio = el rebajado); null si no hay")
+        Long precioNormal,
+        @Schema(description = "Porcentaje de descuento vigente; null si no hay") Integer descuento,
+        @Schema(description = "Término del descuento vigente; null si no hay") java.time.Instant descuentoHasta) {
 }

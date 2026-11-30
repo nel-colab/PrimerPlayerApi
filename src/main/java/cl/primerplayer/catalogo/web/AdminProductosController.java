@@ -62,6 +62,7 @@ class AdminProductosController {
     private final ConsultarProductosAdminUseCase consultar;
     private final CatalogoWebMapper mapper;
     private final ProductosExcelService productosExcel;
+    private final cl.primerplayer.catalogo.api.DescuentosUseCase descuentos;
 
     @GetMapping
     @Operation(summary = "Buscar productos (incluye ocultos)")
@@ -78,7 +79,9 @@ class AdminProductosController {
             throw new ValidacionException("size", "page >= 0 y size entre 1 y " + MAX_PAGE_SIZE + ".");
         }
         var filtro = new FiltroProductos(q, categoria, estados(estado), orden(sort), page, size);
-        return consultar.buscar(filtro).map(mapper::toResponse);
+        var pagina = consultar.buscar(filtro);
+        var ofertas = descuentos.vigentes(pagina.content().stream().map(ProductoAdmin::id).toList());
+        return pagina.map(p -> ProductoResponse.conOferta(mapper.toResponse(p), ofertas.get(p.id())));   // el POS cobra la oferta
     }
 
     // Sin `produces`: el formato lo decide `format` o el Accept dentro del método. Con `produces`, un Accept

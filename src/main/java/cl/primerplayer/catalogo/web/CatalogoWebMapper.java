@@ -29,6 +29,7 @@ interface CatalogoWebMapper {
 
     @Mapping(target = "limitePorUsuario", source = "limitePorCliente")
     @Mapping(target = "fecha", source = "fechaIngreso")
+    @Mapping(target = "oferta", ignore = true)
     @Mapping(target = "imagen", expression = "java(portada(producto.imagenes()))")
     ProductoResponse toResponse(ProductoAdmin producto);
 
@@ -39,6 +40,9 @@ interface CatalogoWebMapper {
     @Mapping(target = "limitePorUsuario", source = "limitePorCliente")
     @Mapping(target = "fecha", source = "fechaIngreso")
     @Mapping(target = "imagen", expression = "java(portada(producto.imagenes()))")
+    @Mapping(target = "precioNormal", expression = "java(producto.oferta() == null ? null : producto.oferta().precioNormal())")
+    @Mapping(target = "descuento", expression = "java(producto.oferta() == null ? null : producto.oferta().porcentaje())")
+    @Mapping(target = "descuentoHasta", expression = "java(producto.oferta() == null ? null : producto.oferta().hasta())")
     @Mapping(target = "imagenes", expression = "java(urlsPortadaPrimero(producto.imagenes()))")
     ProductoPublicoResponse toPublico(ProductoPublico producto);
 
