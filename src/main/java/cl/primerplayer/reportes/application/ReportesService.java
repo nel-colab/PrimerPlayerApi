@@ -32,6 +32,9 @@ import lombok.RequiredArgsConstructor;
 class ReportesService implements ReportesUseCase {
 
     private static final int TOP = 5;
+    /** Rango del histórico: el mismo que admite porMes (años 2000 a 2100). */
+    private static final LocalDate DESDE_HISTORICO = LocalDate.of(2000, 1, 1);
+    private static final LocalDate HASTA_HISTORICO = LocalDate.of(2101, 1, 1);
 
     private final ConsultarPedidosUseCase pedidos;
 
@@ -83,6 +86,21 @@ class ReportesService implements ReportesUseCase {
         }
         List<PedidoVista> lista = ventas(LocalDate.of(anio, 1, 1), LocalDate.of(anio + 1, 1, 1));
         return periodo(String.valueOf(anio), lista, tramos(lista, 1, 12, ZonedDateTime::getMonthValue));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ReporteHistorico historico() {
+        List<PedidoVista> lista = ventas(DESDE_HISTORICO, HASTA_HISTORICO);
+        Map<YearMonth, long[]> porMes = new TreeMap<>();
+        for (PedidoVista p : lista) {
+            long[] a = porMes.computeIfAbsent(YearMonth.from(p.creadoEn().atZone(FechasTienda.ZONA)), k -> new long[2]);
+            a[0]++;
+            a[1] += p.total();
+        }
+        List<MesHistorico> meses = new ArrayList<>();
+        porMes.forEach((ym, a) -> meses.add(new MesHistorico(ym.getYear(), ym.getMonthValue(), (int) a[0], a[1])));
+        return new ReporteHistorico(total(lista), lista.size(), promedio(lista), meses);
     }
 
     // ---------- cálculo ----------
