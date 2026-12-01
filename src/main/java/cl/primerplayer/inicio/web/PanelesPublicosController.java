@@ -23,6 +23,6 @@ class PanelesPublicosController {
     @GetMapping("/inicio/paneles")
     @Operation(summary = "Paneles de categoría del inicio, por orden")
     List<PanelResponse> todos() {
-        return paneles.todos().stream().map(PanelResponse::de).toList();
+        return paneles.publicados().stream().map(PanelResponse::publico).toList();
     }
 }

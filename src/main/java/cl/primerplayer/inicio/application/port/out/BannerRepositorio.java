@@ -5,10 +5,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Puerto de salida: persistencia de banners. */
-public interface BannerRepositorio {
+import cl.primerplayer.shared.api.RevisionesRepositorio;
 
-    /** Vigentes en {@code ahora} ({@code inicio <= ahora < termino}), por orden e id. */
+/** Puerto de salida: persistencia de banners (incluye sus columnas de aprobación). */
+public interface BannerRepositorio extends RevisionesRepositorio {
+
+    /** Vigentes en {@code ahora} ({@code inicio <= ahora < termino}) y aprobados, por orden e id. */
     List<FilaBanner> vigentes(Instant ahora);
 
     /** Todos, por orden e id. */

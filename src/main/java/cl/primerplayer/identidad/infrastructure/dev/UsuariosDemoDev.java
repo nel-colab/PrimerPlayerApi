@@ -41,6 +41,7 @@ class UsuariosDemoDev implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         crear("Admin Demo", "admin@primerplayer.cl", Rol.ADMIN);
         crear("Vendedor Demo", "vendedor@primerplayer.cl", Rol.VENDEDOR);
+        crear("Diseñador Demo", "disenador@primerplayer.cl", Rol.DISENADOR);
         crear("Cliente Demo", "cliente@primerplayer.cl", Rol.CLIENTE);
     }
 

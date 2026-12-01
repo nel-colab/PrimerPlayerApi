@@ -3,6 +3,7 @@ package cl.primerplayer.identidad.domain;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 
 import cl.primerplayer.shared.api.Rol;
 
@@ -15,7 +16,7 @@ public final class Usuario {
     private final String telefono;
     private final String rut;
     private final String passwordHash;
-    private final Rol rol;
+    private final Set<Rol> roles;
     private final boolean activo;
     private final boolean anonimo;
     private final Instant emailVerificadoEn;
@@ -24,8 +25,8 @@ public final class Usuario {
     private final Instant creadoEn;
     private final Instant eliminadoEn;
 
-    private Usuario(Long id, String email, String nombre, String telefono, String rut, String passwordHash, Rol rol, boolean activo,
-                    boolean anonimo, Instant emailVerificadoEn, int intentosFallidos, Instant bloqueadoHasta,
+    private Usuario(Long id, String email, String nombre, String telefono, String rut, String passwordHash, Set<Rol> roles,
+                    boolean activo, boolean anonimo, Instant emailVerificadoEn, int intentosFallidos, Instant bloqueadoHasta,
                     Instant creadoEn, Instant eliminadoEn) {
         this.id = id;
         this.email = Objects.requireNonNull(email);
@@ -33,7 +34,7 @@ public final class Usuario {
         this.telefono = telefono;
         this.rut = rut;
         this.passwordHash = passwordHash;
-        this.rol = Objects.requireNonNull(rol);
+        this.roles = Rol.normalizar(Objects.requireNonNull(roles));
         this.activo = activo;
         this.anonimo = anonimo;
         this.emailVerificadoEn = emailVerificadoEn;
@@ -46,20 +47,20 @@ public final class Usuario {
     /** Registro público: siempre CLIENTE, activo y con el correo sin verificar. */
     public static Usuario registrarCliente(String nombre, String email, String passwordHash, Instant ahora) {
         return new Usuario(null, normalizarEmail(email), nombre.strip(), null, null, Objects.requireNonNull(passwordHash),
-                Rol.CLIENTE, true, false, null, 0, null, ahora, null);
+                Set.of(Rol.CLIENTE), true, false, null, 0, null, ahora, null);
     }
 
     /** Cuenta creada al entrar con Google: CLIENTE, sin contraseña y con el correo verificado por Google. */
     public static Usuario registrarConGoogle(String nombre, String email, Instant ahora) {
         String n = nombre == null || nombre.isBlank() ? email.substring(0, email.indexOf('@')) : nombre.strip();
         return new Usuario(null, normalizarEmail(email), n.length() > 120 ? n.substring(0, 120) : n, null, null, null,
-                Rol.CLIENTE, true, false, ahora, 0, null, ahora, null);
+                Set.of(Rol.CLIENTE), true, false, ahora, 0, null, ahora, null);
     }
 
     /** Usuario creado por la tienda (o la semilla de desarrollo): rol a elección y correo ya verificado. */
     public static Usuario crearVerificado(String nombre, String email, String passwordHash, Rol rol, Instant ahora) {
         return new Usuario(null, normalizarEmail(email), nombre.strip(), null, null, Objects.requireNonNull(passwordHash),
-                rol, true, false, ahora, 0, null, ahora, null);
+                Set.of(rol), true, false, ahora, 0, null, ahora, null);
     }
 
     public static Usuario reconstituir(Long id, String email, String nombre, String passwordHash, Rol rol,
@@ -74,7 +75,15 @@ public final class Usuario {
                                        String passwordHash, Rol rol, boolean activo, boolean anonimo,
                                        Instant emailVerificadoEn, int intentosFallidos, Instant bloqueadoHasta,
                                        Instant creadoEn, Instant eliminadoEn) {
-        return new Usuario(id, email, nombre, telefono, rut, passwordHash, rol, activo, anonimo, emailVerificadoEn,
+        return reconstituir(id, email, nombre, telefono, rut, passwordHash, Set.of(rol), activo, anonimo,
+                emailVerificadoEn, intentosFallidos, bloqueadoHasta, creadoEn, eliminadoEn);
+    }
+
+    public static Usuario reconstituir(Long id, String email, String nombre, String telefono, String rut,
+                                       String passwordHash, Set<Rol> roles, boolean activo, boolean anonimo,
+                                       Instant emailVerificadoEn, int intentosFallidos, Instant bloqueadoHasta,
+                                       Instant creadoEn, Instant eliminadoEn) {
+        return new Usuario(id, email, nombre, telefono, rut, passwordHash, roles, activo, anonimo, emailVerificadoEn,
                 intentosFallidos, bloqueadoHasta, creadoEn, eliminadoEn);
     }
 
@@ -109,7 +118,9 @@ public final class Usuario {
     public String telefono() { return telefono; }
     public String rut() { return rut; }
     public String passwordHash() { return passwordHash; }
-    public Rol rol() { return rol; }
+    /** Rol principal (el de mayor jerarquía). */
+    public Rol rol() { return Rol.principal(roles); }
+    public Set<Rol> roles() { return roles; }
     public boolean activo() { return activo; }
     public boolean anonimo() { return anonimo; }
     public Instant emailVerificadoEn() { return emailVerificadoEn; }
@@ -120,6 +131,6 @@ public final class Usuario {
 
     @Override
     public String toString() {   // sin hash de contraseña
-        return "Usuario[id=" + id + ", email=" + email + ", rol=" + rol + "]";
+        return "Usuario[id=" + id + ", email=" + email + ", roles=" + roles + "]";
     }
 }

@@ -3,6 +3,7 @@ package cl.primerplayer.identidad.application.port.out;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import cl.primerplayer.identidad.api.AdminUsuariosUseCase.Filtro;
 import cl.primerplayer.identidad.api.AdminUsuariosUseCase.Indicadores;
@@ -24,7 +25,8 @@ public interface AdminUsuariosRepositorio {
     /** Administradores activos, no eliminados y sin baneo vigente. */
     long adminsActivos(Instant ahora);
 
-    void cambiarRol(long usuarioId, Rol rol, Instant ahora);
+    /** Guarda los roles y, como rol principal, el de mayor jerarquía. */
+    void cambiarRoles(long usuarioId, Set<Rol> roles, Instant ahora);
 
     void banear(long usuarioId, String motivo, Instant hasta, Instant ahora);
 

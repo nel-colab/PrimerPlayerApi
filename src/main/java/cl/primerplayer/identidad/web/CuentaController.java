@@ -1,6 +1,7 @@
 package cl.primerplayer.identidad.web;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -121,14 +122,16 @@ class CuentaController {
 
     /** Superconjunto de {@code UsuarioResponse} ({@code email}, {@code name}, {@code role}): no rompe al frontend. */
     record PerfilResponse(String email, String name,
-                          @Schema(allowableValues = {"usuario", "vendedor", "admin"}) String role,
+                          @Schema(allowableValues = {"usuario", "vendedor", "disenador", "admin"}) String role,
+                          @Schema(description = "Todos los roles de la cuenta") List<String> roles,
                           String phone, String rut, OffsetDateTime memberSince, boolean emailVerified,
                           @Schema(description = "El administrador pidió cambiar la contraseña") boolean mustChangePassword,
                           @Schema(description = "Tiene nombre, teléfono y RUT. VENDEDOR/ADMIN lo necesitan para usar /admin/**")
                           boolean profileComplete) {
 
         static PerfilResponse de(Perfil p) {
-            return new PerfilResponse(p.email(), p.nombre(), p.rol().frontend(), p.telefono(), p.rut(),
+            return new PerfilResponse(p.email(), p.nombre(), p.rol().frontend(), IdentidadWebMapper.rolesFrontend(p.roles()),
+                    p.telefono(), p.rut(),
                     FechasTienda.enZona(p.miembroDesde()), p.emailVerificado(), p.cambioPasswordPendiente(),
                     p.completo());
         }

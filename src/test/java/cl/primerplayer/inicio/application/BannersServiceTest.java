@@ -45,10 +45,13 @@ class BannersServiceTest {
 
     final BannerRepositorio repo = mock(BannerRepositorio.class);
     final ArchivosUseCase media = mock(ArchivosUseCase.class);
-    final BannersService service = new BannersService(repo, media, Clock.fixed(AHORA, ZoneOffset.UTC));
+    final BannersService service = new BannersService(repo, media, Clock.fixed(AHORA, ZoneOffset.UTC),
+            mock(org.springframework.context.ApplicationEventPublisher.class), tools.jackson.databind.json.JsonMapper.builder().build());
 
     @BeforeEach
     void imagenValida() {
+        when(repo.bloquearRevision(org.mockito.ArgumentMatchers.anyLong())).thenReturn(Optional.of(
+                new cl.primerplayer.shared.api.RevisionesRepositorio.FilaRevision(cl.primerplayer.shared.api.Revision.aprobada(), null)));
         when(media.esImagenPublica(IMAGEN)).thenReturn(true);
         when(media.urlsPublicas(any())).thenReturn(Map.of(IMAGEN, "https://cdn/x.webp"));
     }

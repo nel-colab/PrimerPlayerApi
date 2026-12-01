@@ -101,25 +101,25 @@ class AdminUsuariosServiceAccionesTest {
     void cambiarRolAuditaAntesYDespues() {
         servicio.cambiarRol(ACTOR, ID, Rol.VENDEDOR);
 
-        verify(repo).cambiarRol(ID, Rol.VENDEDOR, AHORA);
+        verify(repo).cambiarRoles(ID, java.util.Set.of(Rol.VENDEDOR), AHORA);
         UsuarioAdministrado a = auditoria();
         assertThat(a.accion()).isEqualTo("ROL_CAMBIADO");
-        assertThat(a.antes()).isEqualTo("{\"rol\": \"CLIENTE\"}");
-        assertThat(a.despues()).isEqualTo("{\"rol\": \"VENDEDOR\"}");
+        assertThat(a.antes()).isEqualTo("{\"rol\": \"CLIENTE\", \"roles\": \"CLIENTE\"}");
+        assertThat(a.despues()).isEqualTo("{\"rol\": \"VENDEDOR\", \"roles\": \"VENDEDOR\"}");
     }
 
     @Test
     void cambiarAlMismoRolNoHaceNada() {
         UsuarioAdmin r = servicio.cambiarRol(ACTOR, ID, Rol.CLIENTE);
         assertThat(r.rol()).isEqualTo(Rol.CLIENTE);
-        verify(repo, never()).cambiarRol(anyLong(), any(), any());
+        verify(repo, never()).cambiarRoles(anyLong(), any(), any());
     }
 
     @Test
     void degradarAdminCuandoQuedanOtros() {
         existe(usuario(Rol.ADMIN, true, null, null));
         servicio.cambiarRol(ACTOR, ID, Rol.VENDEDOR);
-        verify(repo).cambiarRol(ID, Rol.VENDEDOR, AHORA);
+        verify(repo).cambiarRoles(ID, java.util.Set.of(Rol.VENDEDOR), AHORA);
     }
 
     @Test
@@ -129,7 +129,7 @@ class AdminUsuariosServiceAccionesTest {
 
         servicio.cambiarRol(ACTOR, ID, Rol.CLIENTE);
 
-        verify(repo).cambiarRol(ID, Rol.CLIENTE, AHORA);
+        verify(repo).cambiarRoles(ID, java.util.Set.of(Rol.CLIENTE), AHORA);
     }
 
     @Test

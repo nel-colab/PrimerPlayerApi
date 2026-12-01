@@ -13,11 +13,12 @@ import org.springframework.stereotype.Component;
 
 import cl.primerplayer.inicio.api.PanelesUseCase.LadoImagen;
 import cl.primerplayer.inicio.application.port.out.PanelRepositorio;
-import lombok.RequiredArgsConstructor;
+import cl.primerplayer.shared.api.RevisionesRepositorio;
+import cl.primerplayer.shared.infrastructure.RevisionesJdbc;
+import lombok.experimental.Delegate;
 
 /** Paneles del inicio con JdbcTemplate (tabla pequeña, máx. 12 filas). */
 @Component
-@RequiredArgsConstructor
 class PanelJdbcAdapter implements PanelRepositorio {
 
     private static final String SELECT =
@@ -26,6 +27,18 @@ class PanelJdbcAdapter implements PanelRepositorio {
     private static final long LOCK_ALTAS = 0x50414E454CL;   // "PANEL"
 
     private final JdbcTemplate jdbc;
+    @Delegate(types = RevisionesRepositorio.class)
+    private final RevisionesJdbc revisiones;
+
+    PanelJdbcAdapter(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+        this.revisiones = new RevisionesJdbc(jdbc, "panel_inicio", "TRUE");
+    }
+
+    @Override
+    public List<FilaPanel> publicados() {
+        return jdbc.query(SELECT + " WHERE aprobacion = 'APROBADO' ORDER BY orden, id", (rs, n) -> fila(rs));
+    }
 
     @Override
     public List<FilaPanel> todos() {

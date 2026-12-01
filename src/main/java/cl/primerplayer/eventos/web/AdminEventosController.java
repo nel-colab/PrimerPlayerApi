@@ -28,6 +28,7 @@ import cl.primerplayer.eventos.web.dto.EventoDtos.PublicacionRequest;
 import cl.primerplayer.shared.api.Pagina;
 import cl.primerplayer.shared.api.UsuarioActual;
 import cl.primerplayer.shared.api.ValidacionException;
+import cl.primerplayer.shared.web.RechazoRequest;
 import cl.primerplayer.shared.api.VersionRequeridaException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -37,7 +38,7 @@ import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/api/v1/admin/eventos")
-@PreAuthorize("hasAnyRole('VENDEDOR','ADMIN')")
+@PreAuthorize("hasAnyRole('DISENADOR','VENDEDOR','ADMIN')")
 @RequiredArgsConstructor
 @Tag(name = "Admin · Eventos")
 @SecurityRequirement(name = "bearer")
@@ -63,31 +64,53 @@ class AdminEventosController {
     }
 
     @PostMapping
-    @Operation(summary = "Crear evento", description = "Errores: validation (400), slot-taken (409) si choca con un cumpleaños.")
-    ResponseEntity<EventoResponse> crear(@Valid @RequestBody EventoRequest req) {
-        EventoVista e = administrar.crear(mapper.toDatos(req));
+    @Operation(summary = "Crear evento", description = "De un diseñador queda PENDIENTE y sin publicar hasta que un "
+            + "administrador lo apruebe. Errores: validation (400), slot-taken (409) si choca con un cumpleaños.")
+    ResponseEntity<EventoResponse> crear(@Valid @RequestBody EventoRequest req, @AuthenticationPrincipal UsuarioActual usuario) {
+        EventoVista e = administrar.crear(mapper.toDatos(req), usuario);
         return conEtag(ResponseEntity.created(URI.create("/api/v1/admin/eventos/" + e.id())), e);
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Reemplazar evento (If-Match)", description = "El límite por usuario ya configurado solo lo cambia ADMIN.")
+    @Operation(summary = "Reemplazar evento (If-Match)", description = "El límite por usuario ya configurado solo lo cambia "
+            + "ADMIN. De un diseñador sobre uno aprobado queda como propuesta: sigue rigiendo lo aprobado.")
     ResponseEntity<EventoResponse> actualizar(@PathVariable long id,
                                               @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
                                               @Valid @RequestBody EventoRequest req,
                                               @AuthenticationPrincipal UsuarioActual usuario) {
-        return conEtag(ResponseEntity.ok(), administrar.actualizar(id, version(ifMatch), mapper.toDatos(req), usuario.rol()));
+        return conEtag(ResponseEntity.ok(), administrar.actualizar(id, version(ifMatch), mapper.toDatos(req), usuario));
     }
 
     @PatchMapping("/{id}/publicacion")
+    @PreAuthorize("hasAnyRole('VENDEDOR','ADMIN')")
+    @Operation(summary = "Publicar u ocultar", description = "Errores: approval-required (409) si aún no se aprueba.")
     ResponseEntity<EventoResponse> publicacion(@PathVariable long id, @Valid @RequestBody PublicacionRequest req) {
         return conEtag(ResponseEntity.ok(), administrar.cambiarPublicacion(id, req.publicado()));
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Eliminar (borrado lógico); libera el bloque si era cumpleaños")
-    ResponseEntity<Void> eliminar(@PathVariable long id) {
-        administrar.eliminar(id);
+    @Operation(summary = "Eliminar (borrado lógico); libera el bloque si era cumpleaños",
+            description = "Un diseñador solo quita los que aún no se aprueban: approval-required (409).")
+    ResponseEntity<Void> eliminar(@PathVariable long id, @AuthenticationPrincipal UsuarioActual usuario) {
+        administrar.eliminar(id, usuario);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/aprobacion")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Aprobar (publica el alta o aplica los cambios propuestos)",
+            description = "Errores: nothing-to-review (409), item-unavailable (404).")
+    ResponseEntity<EventoResponse> aprobar(@PathVariable long id, @AuthenticationPrincipal UsuarioActual usuario) {
+        return conEtag(ResponseEntity.ok(), administrar.aprobar(id, usuario.id()));
+    }
+
+    @PostMapping("/{id}/rechazo")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Rechazar el alta o descartar los cambios propuestos",
+            description = "Errores: nothing-to-review (409), validation (400), item-unavailable (404).")
+    ResponseEntity<EventoResponse> rechazar(@PathVariable long id, @Valid @RequestBody RechazoRequest req,
+                                            @AuthenticationPrincipal UsuarioActual usuario) {
+        return conEtag(ResponseEntity.ok(), administrar.rechazar(id, req.motivo(), usuario.id()));
     }
 
     private ResponseEntity<EventoResponse> conEtag(ResponseEntity.BodyBuilder b, EventoVista e) {

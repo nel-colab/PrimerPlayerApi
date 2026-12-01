@@ -2,6 +2,7 @@ package cl.primerplayer.identidad.application.port.out;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import cl.primerplayer.identidad.domain.TokenUnUso;
@@ -42,7 +43,15 @@ public interface CuentaRepositorio {
     /** Revoca todos los refresh tokens vigentes del usuario. @return cuántos */
     int revocarSesiones(long usuarioId, Instant ahora);
 
-    record FilaCuenta(long id, String email, String nombre, String passwordHash, Rol rol, boolean activo,
+    record FilaCuenta(long id, String email, String nombre, String passwordHash, Set<Rol> roles, boolean activo,
                       String telefono, String rut, Instant creadoEn, Instant emailVerificadoEn,
-                      boolean cambioPasswordPendiente) {}
+                      boolean cambioPasswordPendiente) {
+
+        public FilaCuenta(long id, String email, String nombre, String passwordHash, Rol rol, boolean activo,
+                          String telefono, String rut, Instant creadoEn, Instant emailVerificadoEn,
+                          boolean cambioPasswordPendiente) {
+            this(id, email, nombre, passwordHash, Set.of(rol), activo, telefono, rut, creadoEn, emailVerificadoEn,
+                    cambioPasswordPendiente);
+        }
+    }
 }

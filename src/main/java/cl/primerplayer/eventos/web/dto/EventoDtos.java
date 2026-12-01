@@ -3,6 +3,7 @@ package cl.primerplayer.eventos.web.dto;
 import java.time.OffsetDateTime;
 import java.util.List;
 
+import cl.primerplayer.shared.web.RevisionResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -60,7 +61,25 @@ public final class EventoDtos {
             @Schema(description = "true en cumpleaños: la tienda está cerrada al público en el bloque") boolean tiendaCerrada,
             boolean publicado,
             @Schema(description = "Solo admin") Integer cuposOcupados,
-            @Schema(description = "Solo admin; también en el header ETag") Integer version) {
+            @Schema(description = "Solo admin; también en el header ETag") Integer version,
+            @Schema(description = "Solo admin: estado de aprobación") RevisionResponse revision,
+            @Schema(description = "Solo admin: cambios propuestos por un diseñador") PropuestaEventoResponse propuesta) {
+    }
+
+    /** Cambios que propuso un diseñador sobre un evento aprobado (los mismos campos que el formulario). */
+    public record PropuestaEventoResponse(
+            String titulo,
+            String tipo,
+            OffsetDateTime fecha,
+            OffsetDateTime fechaFin,
+            String lugar,
+            long precio,
+            Integer cuposTotales,
+            Integer limitePorUsuario,
+            String descripcion,
+            List<String> consideraciones,
+            String imagen,
+            boolean publicado) {
     }
 
     public record PublicacionRequest(@NotNull Boolean publicado) {}

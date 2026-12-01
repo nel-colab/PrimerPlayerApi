@@ -16,9 +16,12 @@ import cl.primerplayer.eventos.api.TipoEvento;
 import cl.primerplayer.eventos.web.dto.EventoDtos.AprobacionRequest;
 import cl.primerplayer.eventos.web.dto.EventoDtos.EventoRequest;
 import cl.primerplayer.eventos.web.dto.EventoDtos.EventoResponse;
+import cl.primerplayer.eventos.web.dto.EventoDtos.PropuestaEventoResponse;
 import cl.primerplayer.eventos.web.dto.EventoDtos.SolicitudRequest;
 import cl.primerplayer.eventos.web.dto.EventoDtos.SolicitudResponse;
 import cl.primerplayer.shared.api.FechasTienda;
+import cl.primerplayer.shared.api.Revision;
+import cl.primerplayer.shared.web.RevisionResponse;
 
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
 interface EventosWebMapper {
@@ -32,12 +35,22 @@ interface EventosWebMapper {
     @Mapping(target = "tiendaCerrada", expression = "java(!vista.tipo().vendeCupos())")
     EventoResponse toAdmin(EventoVista vista);
 
+    @Mapping(target = "fecha", source = "inicio")
+    @Mapping(target = "fechaFin", source = "fin")
+    @Mapping(target = "limitePorUsuario", source = "limitePorCliente")
+    @Mapping(target = "imagen", source = "imagenUrl")
+    PropuestaEventoResponse propuesta(DatosEvento datos);
+
+    default RevisionResponse revision(Revision r) {
+        return RevisionResponse.de(r);
+    }
+
     /** Vista pública: sin cupos ocupados ni versión (campos internos del mantenedor). */
     default EventoResponse toPublico(EventoVista v) {
         EventoResponse r = toAdmin(v);
         return new EventoResponse(r.id(), r.titulo(), r.tipo(), r.fecha(), r.fechaFin(), r.lugar(), r.precio(),
                 r.cuposTotales(), r.cuposDisponibles(), r.limitePorUsuario(), r.descripcion(), r.consideraciones(),
-                r.imagen(), r.tiendaCerrada(), r.publicado(), null, null);
+                r.imagen(), r.tiendaCerrada(), r.publicado(), null, null, null, null);
     }
 
     default DatosEvento toDatos(EventoRequest r) {

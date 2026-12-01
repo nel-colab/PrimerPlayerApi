@@ -13,13 +13,14 @@ import cl.primerplayer.identidad.application.port.out.EmisorTokenAcceso;
 import cl.primerplayer.identidad.domain.Usuario;
 import lombok.RequiredArgsConstructor;
 
-/** Adaptador de salida: JWT de acceso con {@code sub} = id de usuario y claims {@code email} y {@code rol}. */
+/** Adaptador de salida: JWT de acceso con {@code sub} = id de usuario y claims {@code email}, {@code rol} (principal) y {@code roles}. */
 @Component
 @RequiredArgsConstructor
 class JwtEmisorTokenAcceso implements EmisorTokenAcceso {
 
     static final String CLAIM_EMAIL = "email";
     static final String CLAIM_ROL = "rol";
+    static final String CLAIM_ROLES = "roles";
 
     private final JwtEncoder encoder;
     private final JwtProperties props;
@@ -33,6 +34,7 @@ class JwtEmisorTokenAcceso implements EmisorTokenAcceso {
                 .expiresAt(ahora.plus(props.ttl()))
                 .claim(CLAIM_EMAIL, usuario.email())
                 .claim(CLAIM_ROL, usuario.rol().name())
+                .claim(CLAIM_ROLES, usuario.roles().stream().sorted().map(Enum::name).toList())
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         String jwt = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();

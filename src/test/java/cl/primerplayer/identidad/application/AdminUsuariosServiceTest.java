@@ -45,7 +45,7 @@ class AdminUsuariosServiceTest {
     void degradarAlUltimoAdmin_lastAdmin() {
         assertThatThrownBy(() -> servicio.cambiarRol(1, 2, Rol.VENDEDOR)).isInstanceOf(UltimoAdminException.class);
         verify(repo).bloquearAdmins();
-        verify(repo, never()).cambiarRol(anyLong(), any(), any());
+        verify(repo, never()).cambiarRoles(anyLong(), any(), any());
     }
 
     @Test

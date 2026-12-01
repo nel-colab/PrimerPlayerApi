@@ -33,6 +33,8 @@ public final class Titulos {
             case "event-past" -> "El evento ya ocurrió";
             case "slot-taken" -> "Horario ocupado";
             case "request-not-pending" -> "La solicitud ya fue resuelta";
+            case "approval-required" -> "Requiere aprobación de un administrador";
+            case "nothing-to-review" -> "Nada pendiente de aprobación";
             case "order-invalid-state" -> "Cambio de estado del pedido no permitido";
             case "empty" -> "Carrito vacío";
             case "invalid-quantity" -> "Cantidad inválida";

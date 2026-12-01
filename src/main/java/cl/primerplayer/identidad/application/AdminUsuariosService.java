@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -67,17 +68,29 @@ class AdminUsuariosService implements AdminUsuariosUseCase {
     @Override
     @Transactional
     public UsuarioAdmin cambiarRol(long actorId, long usuarioId, Rol rol) {
+        return cambiarRoles(actorId, usuarioId, Set.of(rol));
+    }
+
+    @Override
+    @Transactional
+    public UsuarioAdmin cambiarRoles(long actorId, long usuarioId, Set<Rol> roles) {
         noSobreSiMismo(actorId, usuarioId);
+        Set<Rol> nuevos = Rol.normalizar(roles);
         admin.bloquearAdmins();
         UsuarioAdmin u = cuenta(usuarioId);
-        if (u.rol() == rol) {
+        if (u.roles().equals(nuevos)) {
             return u;
         }
-        if (u.rol() == Rol.ADMIN) {
+        if (u.roles().contains(Rol.ADMIN) && !nuevos.contains(Rol.ADMIN)) {
             quedaOtroAdmin(u);
         }
-        admin.cambiarRol(usuarioId, rol, clock.instant());
-        return auditar(actorId, u, "ROL_CAMBIADO", Map.of("rol", u.rol().name()), Map.of("rol", rol.name()));
+        admin.cambiarRoles(usuarioId, nuevos, clock.instant());
+        return auditar(actorId, u, "ROL_CAMBIADO", mapa("rol", u.rol().name(), "roles", nombres(u.roles())),
+                mapa("rol", Rol.principal(nuevos).name(), "roles", nombres(nuevos)));
+    }
+
+    private static String nombres(Set<Rol> roles) {
+        return roles.stream().sorted().map(Rol::name).collect(Collectors.joining(","));
     }
 
     @Override

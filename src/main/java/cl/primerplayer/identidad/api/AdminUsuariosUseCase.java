@@ -19,7 +19,11 @@ public interface AdminUsuariosUseCase {
 
     Indicadores indicadores();
 
+    /** Deja un solo rol. */
     UsuarioAdmin cambiarRol(long actorId, long usuarioId, Rol rol);
+
+    /** Reemplaza todos los roles (sin roles = CLIENTE). */
+    UsuarioAdmin cambiarRoles(long actorId, long usuarioId, Set<Rol> roles);
 
     /** @param hasta {@code null} = permanente. Revoca todas sus sesiones. */
     UsuarioAdmin banear(long actorId, long usuarioId, String motivo, Instant hasta);
@@ -51,9 +55,26 @@ public interface AdminUsuariosUseCase {
     record Indicadores(long total, long clientes, long internos, long baneados, long listaNegra, long sinVerificar) {}
 
     /** @param baneo {@code null} si no hay baneo vigente */
-    record UsuarioAdmin(long id, String email, String nombre, Rol rol, String telefono, boolean emailVerificado,
+    record UsuarioAdmin(long id, String email, String nombre, Set<Rol> roles, String telefono, boolean emailVerificado,
                         Baneo baneo, ListaNegra listaNegra, boolean cambioPasswordPendiente, Instant creadoEn,
-                        Instant ultimoAcceso) {}
+                        Instant ultimoAcceso) {
+
+        public UsuarioAdmin {
+            roles = Rol.normalizar(roles);
+        }
+
+        public UsuarioAdmin(long id, String email, String nombre, Rol rol, String telefono, boolean emailVerificado,
+                            Baneo baneo, ListaNegra listaNegra, boolean cambioPasswordPendiente, Instant creadoEn,
+                            Instant ultimoAcceso) {
+            this(id, email, nombre, Set.of(rol), telefono, emailVerificado, baneo, listaNegra, cambioPasswordPendiente,
+                    creadoEn, ultimoAcceso);
+        }
+
+        /** Rol principal (el de mayor jerarquía). */
+        public Rol rol() {
+            return Rol.principal(roles);
+        }
+    }
 
     /** @param hasta {@code null} = permanente */
     record Baneo(String motivo, Instant hasta, Instant creadoEn) {}

@@ -6,9 +6,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 import cl.primerplayer.inicio.api.PanelesUseCase.LadoImagen;
+import cl.primerplayer.shared.api.RevisionesRepositorio;
 
-/** Puerto de salida: persistencia de los paneles de categoría del inicio. */
-public interface PanelRepositorio {
+/** Puerto de salida: persistencia de los paneles de categoría del inicio (incluye sus columnas de aprobación). */
+public interface PanelRepositorio extends RevisionesRepositorio {
+
+    /** Aprobados, por orden e id. */
+    List<FilaPanel> publicados();
 
     /** Todos, por orden e id. */
     List<FilaPanel> todos();

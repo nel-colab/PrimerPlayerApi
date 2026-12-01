@@ -1,5 +1,8 @@
 package cl.primerplayer.identidad.web;
 
+import java.util.Collection;
+import java.util.List;
+
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
@@ -17,14 +20,16 @@ interface IdentidadWebMapper {
 
     RegistrarUsuarioCommand toCommand(RegistroRequest request);
 
-    @Mapping(target = "name", source = "nombre")
-    @Mapping(target = "role", source = "rol")
-    UsuarioResponse toResponse(UsuarioResumen usuario);
+    default UsuarioResponse toResponse(UsuarioResumen usuario) {
+        return usuario == null ? null
+                : new UsuarioResponse(usuario.email(), usuario.nombre(), usuario.rol().frontend(), rolesFrontend(usuario.roles()));
+    }
 
     @Mapping(target = "user", source = "usuario")
     LoginResponse toResponse(SesionIniciada sesion);
 
-    default String rolFrontend(Rol rol) {
-        return rol.frontend();
+    /** Roles en el formato del frontend, del de mayor jerarquía al menor. */
+    static List<String> rolesFrontend(Collection<Rol> roles) {
+        return Rol.normalizar(roles).stream().sorted((a, b) -> b.compareTo(a)).map(Rol::frontend).toList();
     }
 }

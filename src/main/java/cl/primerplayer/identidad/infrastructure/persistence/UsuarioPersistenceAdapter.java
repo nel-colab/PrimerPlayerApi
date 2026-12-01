@@ -80,7 +80,7 @@ class UsuarioPersistenceAdapter implements UsuarioRepositorio {
     public java.util.List<Usuario> administradoresActivos(Instant ahora) {
         java.util.List<Long> ids = jdbc.queryForList("""
                 SELECT id FROM usuario
-                WHERE rol = 'ADMIN' AND activo AND NOT es_anonimo AND eliminado_en IS NULL
+                WHERE 'ADMIN' = ANY(roles) AND activo AND NOT es_anonimo AND eliminado_en IS NULL
                   AND email_verificado_en IS NOT NULL
                   AND NOT (baneo_motivo IS NOT NULL AND (baneo_hasta IS NULL OR baneo_hasta > ?))
                 ORDER BY id""", Long.class, ahora.atOffset(java.time.ZoneOffset.UTC));
@@ -99,6 +99,7 @@ class UsuarioPersistenceAdapter implements UsuarioRepositorio {
         e.setNombre(u.nombre());
         e.setPasswordHash(u.passwordHash());
         e.setRol(u.rol());
+        e.setRoles(RolesSql.nombres(u.roles()));
         e.setActivo(u.activo());
         e.setAnonimo(u.anonimo());
         e.setEmailVerificadoEn(u.emailVerificadoEn());
@@ -129,7 +130,7 @@ class UsuarioPersistenceAdapter implements UsuarioRepositorio {
 
     private static Usuario aDominio(UsuarioEntity e) {
         return Usuario.reconstituir(e.getId(), e.getEmail(), e.getNombre(), e.getTelefono(), e.getRut(),
-                e.getPasswordHash(), e.getRol(),
+                e.getPasswordHash(), RolesSql.de(e.getRoles(), e.getRol()),
                 e.isActivo(), e.isAnonimo(), e.getEmailVerificadoEn(), e.getIntentosFallidos(),
                 e.getBloqueadoHasta(), e.getCreadoEn(), e.getEliminadoEn());
     }

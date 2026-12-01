@@ -2,12 +2,13 @@ package cl.primerplayer.eventos.application.port.out;
 
 import java.util.Optional;
 
+import cl.primerplayer.shared.api.RevisionesRepositorio;
 import cl.primerplayer.eventos.api.ConsultarEventosUseCase.Filtro;
 import cl.primerplayer.eventos.domain.Evento;
 import cl.primerplayer.shared.api.Pagina;
 
-/** Puerto de salida: persistencia de eventos. Nunca escribe {@code cupos_ocupados}. */
-public interface EventoRepositorio {
+/** Puerto de salida: persistencia de eventos (incluye sus columnas de aprobación). Nunca escribe {@code cupos_ocupados}. */
+public interface EventoRepositorio extends RevisionesRepositorio {
 
     /** No eliminado (publicado o no). */
     Optional<Evento> buscarActivo(long id);

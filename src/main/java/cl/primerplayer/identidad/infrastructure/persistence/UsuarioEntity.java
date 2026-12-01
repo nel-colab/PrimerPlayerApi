@@ -2,6 +2,9 @@ package cl.primerplayer.identidad.infrastructure.persistence;
 
 import java.time.Instant;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import cl.primerplayer.shared.api.Rol;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -46,6 +49,11 @@ class UsuarioEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private Rol rol;
+
+    /** Todos los roles (nombres de {@link Rol}); {@link #rol} es el principal. */
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(nullable = false, columnDefinition = "varchar(10)[]")
+    private String[] roles;
 
     @Column(nullable = false)
     private boolean activo;

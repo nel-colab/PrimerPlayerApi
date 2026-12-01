@@ -52,7 +52,7 @@ class CheckoutController {
     }
 
     @PostMapping("/checkout")
-    @PreAuthorize("hasAnyRole('CLIENTE','VENDEDOR','ADMIN')")
+    @PreAuthorize("hasAnyRole('CLIENTE','DISENADOR','VENDEDOR','ADMIN')")
     @SecurityRequirement(name = "bearer")
     @Operation(summary = "Crear el pedido y empezar el pago con Webpay",
             description = "Requiere sesión (cliente, vendedor o admin) con correo verificado (403 email-not-verified). Reserva stock y "
