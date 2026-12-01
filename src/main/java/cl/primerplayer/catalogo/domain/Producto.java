@@ -59,6 +59,19 @@ public final class Producto {
      *
      * @param requiereAprobacion lo crea un VENDEDOR: nace pendiente y sin publicar, pida lo que pida
      */
+    /**
+     * Nombre para comparar productos con el mismo SKU: sin mayúsculas, tildes ni espacios de más (igual que la función
+     * {@code f_nombre_clave} del índice único {@code uq_producto_codigo_nombre}).
+     */
+    public static String nombreClave(String nombre) {
+        if (nombre == null) {
+            return "";
+        }
+        String sinTildes = java.text.Normalizer.normalize(nombre.strip(), java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "");
+        return sinTildes.toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", " ");
+    }
+
     public static Producto crear(DatosProducto datos, LocalDate hoy, Instant ahora, boolean requiereAprobacion) {
         DatosProducto limpios = normalizar(datos);
         validar(limpios);

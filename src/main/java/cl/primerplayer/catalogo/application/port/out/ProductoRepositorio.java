@@ -22,8 +22,8 @@ public interface ProductoRepositorio {
     /** Productos (eliminados o no) por id, para armar vistas en lote. */
     Map<Long, Producto> buscarPorIds(Collection<Long> ids);
 
-    /** Producto no eliminado con ese código de barras exacto (único por índice parcial). */
-    Optional<Producto> buscarPorCodigoBarras(String codigo);
+    /** Productos no eliminados con ese código de barras exacto (el SKU se repite entre variantes), por id. */
+    List<Producto> buscarPorCodigoBarras(String codigo);
 
     Optional<Producto> buscarPorNombreExacto(String nombre);
 
@@ -32,17 +32,17 @@ public interface ProductoRepositorio {
     /** Siguiente número de {@code producto_codigo_interno_seq} (no transaccional: dos llamadas nunca repiten). */
     long siguienteCorrelativoInterno();
 
-    /** Algún producto, incluso eliminado, usa ese código (el índice único {@code uq_producto_codigo_barras} los incluye). */
+    /** Algún producto, incluso eliminado, usa ese código (para no reutilizar un código interno generado). */
     boolean codigoBarrasEnUso(String codigo);
 
-    /** @throws cl.primerplayer.catalogo.api.CodigoBarrasEnUsoException */
+    /** @throws cl.primerplayer.catalogo.api.ProductoDuplicadoException */
     Producto guardarNuevo(Producto producto);
 
     /**
      * Guarda los cambios si la versión en la base sigue siendo {@code versionEsperada}.
      *
      * @throws cl.primerplayer.shared.api.ConflictoVersionException
-     * @throws cl.primerplayer.catalogo.api.CodigoBarrasEnUsoException
+     * @throws cl.primerplayer.catalogo.api.ProductoDuplicadoException
      */
     Producto actualizar(Producto producto, int versionEsperada);
 

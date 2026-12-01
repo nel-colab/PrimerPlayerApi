@@ -134,6 +134,40 @@ class PosIntegracionTest {
         como(cliente, get("/api/v1/admin/pos/productos/codigo/" + p.codigo())).andExpect(status().isForbidden());
     }
 
+    @Test
+    void codigoDeBarras_compartidoEntreVariantes_listaParaElegir() throws Exception {
+        Prod sylveon = producto(14990, 3, true, null);
+        long umbreon = jdbc.queryForObject("""
+                INSERT INTO producto (nombre, precio, categoria_id, stock, publicado, codigo_barras)
+                VALUES ('Battle Deck Umbreon', 15990, (SELECT id FROM categoria WHERE slug = 'tcg'), 2, true, ?) RETURNING id
+                """, Long.class, sylveon.codigo());
+        long oculto = jdbc.queryForObject("""
+                INSERT INTO producto (nombre, precio, categoria_id, stock, publicado, codigo_barras)
+                VALUES ('Battle Deck Espeon', 15990, (SELECT id FROM categoria WHERE slug = 'tcg'), 2, false, ?) RETURNING id
+                """, Long.class, sylveon.codigo());
+
+        como(vendedor, get("/api/v1/admin/pos/productos/codigo/" + sylveon.codigo() + "/variantes"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))                       // el oculto no se vende
+                .andExpect(jsonPath("$[0].id").value((int) sylveon.id()))
+                .andExpect(jsonPath("$[1].id").value((int) umbreon))
+                .andExpect(jsonPath("$[1].nombre").value("Battle Deck Umbreon"));
+        como(vendedor, get("/api/v1/admin/pos/productos/codigo/" + sylveon.codigo()))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("barcode-ambiguous"));
+
+        // Con uno solo a la venta, el GET de uno vuelve a responder
+        jdbc.update("UPDATE producto SET publicado = false WHERE id = ?", umbreon);
+        como(vendedor, get("/api/v1/admin/pos/productos/codigo/" + sylveon.codigo()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value((int) sylveon.id()));
+        como(vendedor, get("/api/v1/admin/pos/productos/codigo/0000000000000/variantes"))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("item-unavailable"));
+        como(cliente, get("/api/v1/admin/pos/productos/codigo/" + sylveon.codigo() + "/variantes"))
+                .andExpect(status().isForbidden());
+        como(null, get("/api/v1/admin/pos/productos/codigo/" + sylveon.codigo() + "/variantes"))
+                .andExpect(status().isUnauthorized());
+        assertThat(oculto).isPositive();
+    }
+
     // ---------- venta ----------
 
     @Test

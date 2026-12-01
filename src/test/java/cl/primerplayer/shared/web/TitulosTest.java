@@ -16,7 +16,7 @@ class TitulosTest {
     static final String[] CODIGOS = {
         "validation", "not-found", "method-not-allowed", "unsupported-media-type", "not-acceptable",
         "payload-too-large", "unauthorized", "forbidden", "account-locked", "email-taken", "email-not-verified",
-        "rate-limited", "out-of-stock", "stock-limit", "purchase-limit", "item-unavailable", "barcode-taken",
+        "rate-limited", "out-of-stock", "stock-limit", "purchase-limit", "item-unavailable", "barcode-name-taken", "barcode-ambiguous",
         "barcode-immutable", "version-conflict", "limit-admin-only", "precondition-required", "event-full",
         "event-past", "slot-taken", "request-not-pending", "order-invalid-state", "empty", "invalid-quantity",
         "idempotency-conflict", "payment-provider-error", "registration-not-cancellable", "payments-mismatch",

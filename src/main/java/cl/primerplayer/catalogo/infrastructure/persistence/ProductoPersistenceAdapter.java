@@ -17,7 +17,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 
-import cl.primerplayer.catalogo.api.CodigoBarrasEnUsoException;
+import cl.primerplayer.catalogo.api.ProductoDuplicadoException;
 import cl.primerplayer.shared.api.ConflictoVersionException;
 import cl.primerplayer.catalogo.api.ConsultarProductosAdminUseCase.FiltroProductos;
 import cl.primerplayer.catalogo.api.ConsultarProductosAdminUseCase.IndicadoresProductos;
@@ -62,8 +62,8 @@ class ProductoPersistenceAdapter implements ProductoRepositorio {
     }
 
     @Override
-    public Optional<Producto> buscarPorCodigoBarras(String codigo) {
-        return productos.findByCodigoBarrasAndEliminadoEnIsNull(codigo).map(this::completo);
+    public List<Producto> buscarPorCodigoBarras(String codigo) {
+        return enLote(productos.findAllByCodigoBarrasAndEliminadoEnIsNullOrderByIdAsc(codigo));
     }
 
     @Override
@@ -95,7 +95,7 @@ class ProductoPersistenceAdapter implements ProductoRepositorio {
         try {
             productos.saveAndFlush(e);
         } catch (DataIntegrityViolationException ex) {
-            throw traducir(ex, p.datos().codigoBarras());
+            throw traducir(ex, p.datos().codigoBarras(), p.datos().nombre());
         }
         reemplazarImagenes(e.getId(), p.datos().imagenes());
         return completo(e);   // URLs resueltas
@@ -114,7 +114,7 @@ class ProductoPersistenceAdapter implements ProductoRepositorio {
         } catch (ObjectOptimisticLockingFailureException ex) {
             throw new ConflictoVersionException();
         } catch (DataIntegrityViolationException ex) {
-            throw traducir(ex, p.datos().codigoBarras());
+            throw traducir(ex, p.datos().codigoBarras(), p.datos().nombre());
         }
         if (!anteriores.equals(p.datos().imagenes())) {
             reemplazarImagenes(e.getId(), p.datos().imagenes());
@@ -207,9 +207,9 @@ class ProductoPersistenceAdapter implements ProductoRepositorio {
                 e.getVersion(), e.getActualizadoEn(), e.getEliminadoEn(), e.getAprobacion(), cambioPendiente);
     }
 
-    private static RuntimeException traducir(DataIntegrityViolationException ex, String codigo) {
+    private static RuntimeException traducir(DataIntegrityViolationException ex, String codigo, String nombre) {
         String msg = String.valueOf(ex.getMostSpecificCause().getMessage());
-        return msg.contains("uq_producto_codigo_barras") ? new CodigoBarrasEnUsoException(codigo) : ex;
+        return msg.contains("uq_producto_codigo_nombre") ? new ProductoDuplicadoException(codigo, nombre) : ex;
     }
 
     private static Sort orden(Orden orden) {
