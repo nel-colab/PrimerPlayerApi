@@ -17,7 +17,7 @@ interface ProductoJpaRepository extends JpaRepository<ProductoEntity, Long>, Jpa
 
     Optional<ProductoEntity> findByIdAndEliminadoEnIsNull(long id);
 
-    Optional<ProductoEntity> findByCodigoBarrasAndEliminadoEnIsNull(String codigoBarras);
+    List<ProductoEntity> findAllByCodigoBarrasAndEliminadoEnIsNullOrderByIdAsc(String codigoBarras);
 
     Optional<ProductoEntity> findFirstByNombreIgnoreCaseAndEliminadoEnIsNullOrderByIdAsc(String nombre);
 

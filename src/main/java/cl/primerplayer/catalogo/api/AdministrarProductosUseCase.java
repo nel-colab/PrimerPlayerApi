@@ -17,7 +17,7 @@ public interface AdministrarProductosUseCase {
      * Crea el producto con stock 0 (el stock inicial se carga con un ajuste de inventario). Si lo crea un VENDEDOR
      * queda pendiente de aprobación y sin publicar, aunque {@code datos.publicado()} sea {@code true}.
      *
-     * @throws CodigoBarrasEnUsoException si el código de barras ya existe
+     * @throws ProductoDuplicadoException si ya hay un producto activo con el mismo código de barras y nombre
      */
     ProductoAdmin crear(DatosProducto datos, Actor actor);
 

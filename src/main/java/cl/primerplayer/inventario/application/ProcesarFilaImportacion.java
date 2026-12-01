@@ -39,15 +39,22 @@ class ProcesarFilaImportacion {
         return existente == null ? Resultado.CREADO : Resultado.ACTUALIZADO;
     }
 
+    /**
+     * Con código: el producto con ese código Y ese nombre (el SKU se repite entre variantes, así que una fila con el
+     * mismo código y otro nombre es otra variante y se crea). Sin coincidencia: por nombre exacto, pero solo si ese
+     * producto no tiene código o tiene el mismo (con otro código es otra edición: no se le cambia el código, se crea).
+     */
     private ProductoAdmin buscarExistente(FilaImportacion fila) {
         String codigo = limpio(fila.codigoBarras());
         if (codigo != null) {
-            var porCodigo = consultar.porCodigoBarrasActivo(codigo);
+            var porCodigo = consultar.porCodigoYNombre(codigo, fila.nombre());
             if (porCodigo.isPresent()) {
                 return porCodigo.get();
             }
         }
-        return consultar.porNombreExacto(fila.nombre().strip()).orElse(null);
+        return consultar.porNombreExacto(fila.nombre().strip())
+                .filter(p -> codigo == null || p.codigoBarras() == null || codigo.equals(p.codigoBarras()))
+                .orElse(null);
     }
 
     private static DatosProducto datos(FilaImportacion fila, ProductoAdmin existente) {

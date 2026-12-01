@@ -81,6 +81,39 @@ class ImportarProductosIntegracionTest {
     }
 
     @Test
+    void importarJson_skuCompartido_identificaPorCodigoYNombre() throws Exception {
+        String sufijo = UUID.randomUUID().toString().substring(0, 8);
+        String sylveon = "Battle Deck Sylveon " + sufijo;
+        String umbreon = "Battle Deck Umbreon " + sufijo;
+        String sku = TokensDePrueba.ean13();
+        String otraEdicion = TokensDePrueba.ean13();
+        String fila = """
+                {"nombre":"%s","precio":14990,"stock":%d,"categoria":"tcg","codigoBarras":"%s","publicado":true}""";
+        String body = "{\"filas\":[" + fila.formatted(sylveon, 3, sku) + "]}";
+        mvc.perform(post(ENDPOINT).header(HttpHeaders.AUTHORIZATION, admin.bearer())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(jsonPath("$.creados").value(1));
+
+        // Misma fila (nombre con otras mayúsculas) → actualiza; otro nombre con el mismo SKU → otra variante;
+        // mismo nombre con otro SKU → otra edición (no le cambia el código al existente)
+        body = "{\"filas\":[" + String.join(",", fila.formatted(sylveon.toUpperCase(), 5, sku),
+                fila.formatted(umbreon, 2, sku), fila.formatted(sylveon, 4, otraEdicion)) + "]}";
+        mvc.perform(post(ENDPOINT).header(HttpHeaders.AUTHORIZATION, admin.bearer())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.creados").value(2))
+                .andExpect(jsonPath("$.actualizados").value(1))
+                .andExpect(jsonPath("$.errores").isEmpty());
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM producto WHERE codigo_barras = ?", Integer.class, sku))
+                .isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT stock FROM producto WHERE codigo_barras = ? AND lower(nombre) = lower(?)",
+                Integer.class, sku, sylveon)).isEqualTo(5);
+        assertThat(jdbc.queryForObject("SELECT stock FROM producto WHERE codigo_barras = ?", Integer.class, otraEdicion))
+                .isEqualTo(4);
+    }
+
+    @Test
     void importarJson_soloAdmin() throws Exception {
         String body = """
                 {"filas":[{"nombre":"No importar","precio":1000,"stock":1,"categoria":"tcg"}]}

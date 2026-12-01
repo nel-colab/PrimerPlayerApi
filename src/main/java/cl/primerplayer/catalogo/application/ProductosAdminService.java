@@ -202,11 +202,15 @@ class ProductosAdminService implements AdministrarProductosUseCase, ConsultarPro
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<ProductoAdmin> porCodigoBarrasActivo(String codigo) {
-        if (codigo == null || codigo.isBlank()) {
+    public Optional<ProductoAdmin> porCodigoYNombre(String codigo, String nombre) {
+        if (codigo == null || codigo.isBlank() || nombre == null || nombre.isBlank()) {
             return Optional.empty();
         }
-        return productos.buscarPorCodigoBarras(codigo.strip()).map(ProductosAdmin::de);
+        String clave = Producto.nombreClave(nombre);
+        return productos.buscarPorCodigoBarras(codigo.strip()).stream()
+                .filter(p -> Producto.nombreClave(p.datos().nombre()).equals(clave))
+                .findFirst()
+                .map(ProductosAdmin::de);
     }
 
     @Override
@@ -226,13 +230,16 @@ class ProductosAdminService implements AdministrarProductosUseCase, ConsultarPro
 
     @Override
     @Transactional(readOnly = true)
-    public ProductoAdmin porCodigoBarras(String codigo) {
+    public List<ProductoAdmin> porCodigoBarras(String codigo) {
         String limpio = codigo == null ? "" : codigo.strip();
-        return productos.buscarPorCodigoBarras(limpio)
+        List<ProductoAdmin> vendibles = productos.buscarPorCodigoBarras(limpio).stream()
                 .filter(p -> p.datos().publicado())
                 .map(ProductosAdmin::de)
-                .orElseThrow(() -> new RecursoNoEncontradoException(
-                        "No hay un producto a la venta con el código de barras " + limpio + "."));
+                .toList();
+        if (vendibles.isEmpty()) {
+            throw new RecursoNoEncontradoException("No hay un producto a la venta con el código de barras " + limpio + ".");
+        }
+        return vendibles;
     }
 
     @Override

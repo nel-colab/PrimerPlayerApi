@@ -23,7 +23,8 @@ public final class Titulos {
             case "stock-limit" -> "Stock insuficiente";
             case "purchase-limit" -> "Límite de compra superado";
             case "item-unavailable" -> "Producto no disponible";
-            case "barcode-taken" -> "Código de barras en uso";
+            case "barcode-name-taken" -> "Producto repetido (mismo código y nombre)";
+            case "barcode-ambiguous" -> "Código de barras compartido";
             case "barcode-immutable" -> "Código de barras inmutable";
             case "version-conflict" -> "Conflicto de versión";
             case "limit-admin-only" -> "Solo un administrador puede cambiar el límite";

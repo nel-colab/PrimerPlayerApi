@@ -71,7 +71,7 @@ class AdminRevisionesProductoController {
                     + "Con cuerpo {datos, version} (\"aprobar con cambios\"): el producto queda exactamente con datos "
                     + "(incluido publicado), con las reglas de ADMIN; version es la de actual.version que vio el ADMIN "
                     + "(version-conflict 409 si cambió). Una edición desactualizada sí se puede aprobar con cambios. "
-                    + "Otros errores: review-not-pending (409), validation (400), barcode-taken (409).")
+                    + "Otros errores: review-not-pending (409), validation (400), barcode-name-taken (409).")
     RevisionResponse aprobar(@PathVariable long revisionId,
                              @Valid @RequestBody(required = false) AprobacionRequest req,
                              @AuthenticationPrincipal UsuarioActual usuario) {

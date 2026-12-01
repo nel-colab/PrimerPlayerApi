@@ -12,8 +12,11 @@ public interface ConsultarProductosAdminUseCase {
     /** @throws cl.primerplayer.shared.api.RecursoNoEncontradoException si no existe o está eliminado */
     ProductoAdmin obtener(long id);
 
-    /** Búsqueda exacta para importación, incluye productos no publicados. */
-    Optional<ProductoAdmin> porCodigoBarrasActivo(String codigo);
+    /**
+     * Producto no eliminado (publicado o no) con ese código de barras Y ese nombre, sin distinguir mayúsculas, tildes ni
+     * espacios de más: el SKU se repite entre variantes, así que solo el par identifica un producto (importación).
+     */
+    Optional<ProductoAdmin> porCodigoYNombre(String codigo, String nombre);
 
     /** Búsqueda exacta, sin distinguir mayúsculas, para importación. */
     Optional<ProductoAdmin> porNombreExacto(String nombre);
@@ -22,12 +25,12 @@ public interface ConsultarProductosAdminUseCase {
     List<ProductoAdmin> todosActivos();
 
     /**
-     * Producto vendible por su código de barras (lo que escribe la pistola lectora en el POS, o el vendedor a mano):
-     * coincidencia exacta, publicado y no eliminado.
+     * Productos vendibles con ese código de barras (lo que escribe la pistola lectora en el POS, o el vendedor a mano):
+     * coincidencia exacta, publicados y no eliminados. Varios cuando el SKU es compartido entre variantes.
      *
-     * @throws cl.primerplayer.shared.api.RecursoNoEncontradoException 404 {@code item-unavailable} si no hay uno vendible
+     * @throws cl.primerplayer.shared.api.RecursoNoEncontradoException 404 {@code item-unavailable} si no hay ninguno
      */
-    ProductoAdmin porCodigoBarras(String codigo);
+    List<ProductoAdmin> porCodigoBarras(String codigo);
 
     Pagina<ProductoAdmin> buscar(FiltroProductos filtro);
 

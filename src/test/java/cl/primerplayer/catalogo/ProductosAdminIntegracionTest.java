@@ -138,11 +138,15 @@ class ProductosAdminIntegracionTest {
     }
 
     @Test
-    void codigoDeBarras_repetido409_yVendedorNoLoCambia() throws Exception {
+    void codigoDeBarras_mismoCodigoYNombre409_otroNombreSePuede_yVendedorNoLoCambia() throws Exception {
         String ean = TokensDePrueba.ean13();
         long id = crear(json("Juego A", "venta-videojuegos", ean, null));
+        // Mismo SKU y mismo nombre (sin importar mayúsculas, tildes ni espacios): repetido
+        como(vendedor, post(BASE).contentType(MediaType.APPLICATION_JSON).content(json("  juego   á ", "venta-videojuegos", ean, null)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("barcode-name-taken"));
+        // Mismo SKU, otro nombre (otra variante): se puede
         como(vendedor, post(BASE).contentType(MediaType.APPLICATION_JSON).content(json("Juego B", "venta-videojuegos", ean, null)))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("barcode-taken"));
+                .andExpect(status().isCreated());
         como(vendedor, put(BASE + "/" + id).header(HttpHeaders.IF_MATCH, "0").contentType(MediaType.APPLICATION_JSON)
                 .content(json("Juego A", "venta-videojuegos", TokensDePrueba.ean13(), null)))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("barcode-immutable"));
@@ -203,13 +207,22 @@ class ProductosAdminIntegracionTest {
     }
 
     @Test
-    void codigoDeBarras_adminNoPuedeUsarUnoYaAsignado_409BarcodeTaken() throws Exception {
+    void codigoDeBarras_adminPuedeCompartirloConOtroNombre_peroNoRepetirElPar() throws Exception {
         String ean = TokensDePrueba.ean13();
-        crear(json("Con código", "venta-videojuegos", ean, null));
-        long id = crear(json("Sin código", "venta-videojuegos", null, null));
+        crear(json("Battle Deck Sylveon", "venta-videojuegos", ean, null));
+        long id = crear(json("Battle Deck Umbreon", "venta-videojuegos", null, null));
         como(admin, put(BASE + "/" + id).header(HttpHeaders.IF_MATCH, "0").contentType(MediaType.APPLICATION_JSON)
-                .content(json("Sin código", "venta-videojuegos", ean, null)))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("barcode-taken"));
+                .content(json("Battle Deck Umbreon", "venta-videojuegos", ean, null)))
+                .andExpect(status().isOk());
+        // Renombrarlo igual que el otro con el mismo SKU: repetido
+        como(admin, put(BASE + "/" + id).header(HttpHeaders.IF_MATCH, "1").contentType(MediaType.APPLICATION_JSON)
+                .content(json("BATTLE DECK SYLVEÓN", "venta-videojuegos", ean, null)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("barcode-name-taken"));
+        // Si el otro se elimina, el par queda libre
+        jdbc.update("UPDATE producto SET eliminado_en = now() WHERE codigo_barras = ? AND nombre = 'Battle Deck Sylveon'", ean);
+        como(admin, put(BASE + "/" + id).header(HttpHeaders.IF_MATCH, "1").contentType(MediaType.APPLICATION_JSON)
+                .content(json("Battle Deck Sylveon", "venta-videojuegos", ean, null)))
+                .andExpect(status().isOk());
     }
 
     @Test
