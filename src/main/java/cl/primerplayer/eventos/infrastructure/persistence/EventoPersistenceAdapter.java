@@ -12,6 +12,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 
@@ -25,7 +26,9 @@ import cl.primerplayer.shared.api.ConflictoVersionException;
 import cl.primerplayer.shared.api.Pagina;
 import cl.primerplayer.shared.api.ValidacionException;
 import jakarta.persistence.criteria.Predicate;
-import lombok.RequiredArgsConstructor;
+import cl.primerplayer.shared.api.RevisionesRepositorio;
+import cl.primerplayer.shared.infrastructure.RevisionesJdbc;
+import lombok.experimental.Delegate;
 
 interface EventoJpaRepository extends JpaRepository<EventoEntity, Long>, JpaSpecificationExecutor<EventoEntity> {
 
@@ -34,12 +37,18 @@ interface EventoJpaRepository extends JpaRepository<EventoEntity, Long>, JpaSpec
     Optional<EventoEntity> findByIdAndEliminadoEnIsNullAndPublicadoTrue(long id);
 }
 
-/** Adaptador de salida: implementa {@link EventoRepositorio} con JPA. */
+/** Adaptador de salida: implementa {@link EventoRepositorio} con JPA (y JDBC para las columnas de aprobación). */
 @Component
-@RequiredArgsConstructor
 class EventoPersistenceAdapter implements EventoRepositorio {
 
     private final EventoJpaRepository jpa;
+    @Delegate(types = RevisionesRepositorio.class)
+    private final RevisionesJdbc revisiones;
+
+    EventoPersistenceAdapter(EventoJpaRepository jpa, JdbcTemplate jdbc) {
+        this.jpa = jpa;
+        this.revisiones = new RevisionesJdbc(jdbc, "evento", "eliminado_en IS NULL");
+    }
 
     @Override
     public Optional<Evento> buscarActivo(long id) {

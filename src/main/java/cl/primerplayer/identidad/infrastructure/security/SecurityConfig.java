@@ -51,6 +51,12 @@ class SecurityConfig {
                                  "/api/v1/admin/auditoria", "/api/v1/admin/auditoria/**",
                                  "/api/v1/admin/productos/exportar", "/api/v1/admin/productos/importar")
                 .hasRole("ADMIN")
+                // DISENADOR: solo banners, paneles del inicio, eventos y subida de imágenes (con aprobación del ADMIN).
+                // Los controladores restringen además cada método (p. ej. inscritos y publicación de eventos).
+                .requestMatchers("/api/v1/admin/banners", "/api/v1/admin/banners/**",
+                                 "/api/v1/admin/inicio/paneles", "/api/v1/admin/inicio/paneles/**",
+                                 "/api/v1/admin/eventos", "/api/v1/admin/eventos/**", "/api/v1/admin/media/imagenes")
+                .hasAnyRole("DISENADOR", "VENDEDOR", "ADMIN")
                 .requestMatchers("/api/v1/admin/**").hasAnyRole("VENDEDOR", "ADMIN")
                 .requestMatchers("/error").permitAll()
                 .anyRequest().authenticated())

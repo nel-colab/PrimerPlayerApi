@@ -16,6 +16,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import cl.primerplayer.catalogo.events.DescuentoEnRevision;
 import cl.primerplayer.catalogo.events.ProductoEnRevision;
 import cl.primerplayer.clientes.events.AlertaStockDisparada;
+import cl.primerplayer.eventos.events.EventoEnRevision;
 import cl.primerplayer.identidad.api.ConsultarUsuarioUseCase;
 import cl.primerplayer.identidad.api.EnlacesCuentaUseCase;
 import cl.primerplayer.identidad.api.EnlacesCuentaUseCase.TokenEmitido;
@@ -23,6 +24,7 @@ import cl.primerplayer.identidad.api.UsuarioResumen;
 import cl.primerplayer.identidad.events.RecuperacionSolicitada;
 import cl.primerplayer.identidad.events.UsuarioRegistrado;
 import cl.primerplayer.identidad.events.VerificacionSolicitada;
+import cl.primerplayer.inicio.events.ContenidoInicioEnRevision;
 import cl.primerplayer.notificaciones.application.MensajeCorreo.Destacado;
 import cl.primerplayer.notificaciones.application.MensajeCorreo.Detalle;
 import cl.primerplayer.notificaciones.application.port.out.EnvioCorreo;
@@ -270,6 +272,63 @@ class CorreosService {
                     List.of(),
                     "Apruébalo o recházalo en el panel de administración, en «Descuentos».");
             enviarUnaVez(admin.email(), "descuento-en-revision", referencia, m);
+        }
+    }
+
+    /** Aviso a cada ADMIN: un diseñador propuso un banner o panel del inicio nuevo, o un cambio a uno publicado. */
+    @Async
+    @TransactionalEventListener
+    void alQuedarContenidoInicioEnRevision(ContenidoInicioEnRevision e) {
+        boolean banner = "banner".equals(e.tipo());
+        avisarPropuestaDisenador(banner ? "banner" : "panel", banner ? "Banner" : "Panel del inicio", e.id(),
+                e.titulo(), e.nuevo(), e.solicitadoPor(), e.solicitadoEn(),
+                banner ? "«Banners del inicio»" : "«Paneles del inicio»", List.of());
+    }
+
+    /** Aviso a cada ADMIN: un diseñador propuso un evento nuevo o un cambio a uno aprobado. */
+    @Async
+    @TransactionalEventListener
+    void alQuedarEventoEnRevision(EventoEnRevision e) {
+        avisarPropuestaDisenador("evento", "Evento", e.eventoId(), e.titulo(), e.nuevo(), e.solicitadoPor(),
+                e.solicitadoEn(), "«Eventos»",
+                List.of(new Detalle("Fecha", FECHA_HORA.format(e.inicio().atZone(FechasTienda.ZONA)))));
+    }
+
+    /**
+     * Un correo por administrador, contenido y propuesta (la referencia incluye el instante de la solicitud: si el
+     * diseñador vuelve a proponer, llega otro aviso).
+     */
+    private void avisarPropuestaDisenador(String plantilla, String que, long id, String titulo, boolean nuevo,
+                                          long solicitadoPor, java.time.Instant solicitadoEn, String seccion,
+                                          List<Detalle> extra) {
+        List<UsuarioResumen> admins = usuarios.administradoresActivos();
+        if (admins.isEmpty()) {
+            log.warn("{} {} espera aprobación y no hay administradores activos a quienes avisar", que, id);
+            return;
+        }
+        String disenador = Optional.ofNullable(usuarios.buscarPorIds(List.of(solicitadoPor)).get(solicitadoPor))
+                .map(UsuarioResumen::nombre).orElse("Un diseñador");
+        String referencia = plantilla + "-" + id + "-" + solicitadoEn.toEpochMilli();
+        List<Detalle> detalles = new java.util.ArrayList<>();
+        detalles.add(new Detalle(que, titulo));
+        detalles.addAll(extra);
+        detalles.add(new Detalle("Propuesto por", disenador));
+        String titulo2 = nuevo ? que + " nuevo por aprobar" : "Cambios por aprobar: " + que.toLowerCase(java.util.Locale.ROOT);
+        for (UsuarioResumen admin : admins) {
+            MensajeCorreo m = new MensajeCorreo(
+                    titulo2 + ": " + titulo,
+                    disenador + (nuevo ? " creó contenido" : " propuso cambios") + " que esperan tu aprobación.",
+                    titulo2,
+                    saludo(admin.nombre()),
+                    List.of(nuevo
+                            ? disenador + " creó «" + titulo + "». No se mostrará en la web hasta que lo apruebes."
+                            : disenador + " propuso cambios a «" + titulo + "». La web sigue mostrando la versión "
+                                    + "aprobada hasta que los apruebes."),
+                    null,
+                    detalles,
+                    List.of(),
+                    "Apruébalo o recházalo en el panel de administración, en " + seccion + ".");
+            enviarUnaVez(admin.email(), plantilla + "-en-revision", referencia, m);
         }
     }
 

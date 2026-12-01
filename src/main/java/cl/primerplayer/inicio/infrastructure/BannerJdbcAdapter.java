@@ -12,11 +12,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import cl.primerplayer.inicio.application.port.out.BannerRepositorio;
-import lombok.RequiredArgsConstructor;
+import cl.primerplayer.shared.api.RevisionesRepositorio;
+import cl.primerplayer.shared.infrastructure.RevisionesJdbc;
+import lombok.experimental.Delegate;
 
 /** Banners con JdbcTemplate: tabla pequeña (máx. 7 filas) sin relaciones que justifiquen JPA. */
 @Component
-@RequiredArgsConstructor
 class BannerJdbcAdapter implements BannerRepositorio {
 
     private static final String SELECT = "SELECT id, titulo, imagen_archivo_id, url, inicio, termino, orden FROM banner";
@@ -25,11 +26,18 @@ class BannerJdbcAdapter implements BannerRepositorio {
     private static final long LOCK_ALTAS = 0x42414E4E4552L;   // "BANNER"
 
     private final JdbcTemplate jdbc;
+    @Delegate(types = RevisionesRepositorio.class)
+    private final RevisionesJdbc revisiones;
+
+    BannerJdbcAdapter(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+        this.revisiones = new RevisionesJdbc(jdbc, "banner", "TRUE");
+    }
 
     @Override
     public List<FilaBanner> vigentes(Instant ahora) {
         Timestamp t = Timestamp.from(ahora);
-        return jdbc.query(SELECT + " WHERE inicio <= ? AND termino > ?" + ORDEN, (rs, n) -> fila(rs), t, t);
+        return jdbc.query(SELECT + " WHERE inicio <= ? AND termino > ? AND aprobacion = 'APROBADO'" + ORDEN, (rs, n) -> fila(rs), t, t);
     }
 
     @Override

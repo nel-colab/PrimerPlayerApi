@@ -29,14 +29,30 @@ public final class TokensDePrueba {
                 INSERT INTO usuario (email, nombre, rol, email_verificado_en, telefono, rut)
                 VALUES (?, ?, ?, now(), '+56 9 1234 5678', '11111111-1') RETURNING id""",
                 Long.class, email, "Prueba " + rol, rol.name());
+        return token(encoder, id, email, JwtClaimsSet.builder().claim("rol", rol.name()));
+    }
+
+    /** Usuario con varios roles (p. ej. VENDEDOR y DISENADOR); el JWT trae {@code rol} (principal) y {@code roles}. */
+    public static UsuarioConToken crear(JdbcTemplate jdbc, JwtEncoder encoder, Rol... roles) {
+        java.util.Set<Rol> set = Rol.normalizar(java.util.List.of(roles));
+        Rol principal = Rol.principal(set);
+        java.util.List<String> nombres = set.stream().sorted().map(Rol::name).toList();
+        String email = "roles-" + UUID.randomUUID().toString().substring(0, 8) + "@primerplayer.test";
+        Long id = jdbc.queryForObject("""
+                INSERT INTO usuario (email, nombre, rol, roles, email_verificado_en, telefono, rut)
+                VALUES (?, ?, ?, ?::varchar(10)[], now(), '+56 9 1234 5678', '11111111-1') RETURNING id""",
+                Long.class, email, "Prueba " + nombres, principal.name(), "{" + String.join(",", nombres) + "}");
+        return token(encoder, id, email, JwtClaimsSet.builder().claim("rol", principal.name()).claim("roles", nombres));
+    }
+
+    private static UsuarioConToken token(JwtEncoder encoder, long id, String email, JwtClaimsSet.Builder roles) {
         Instant ahora = Instant.now();
-        JwtClaimsSet claims = JwtClaimsSet.builder()
+        JwtClaimsSet claims = roles
                 .issuer("primer-player-api")
                 .subject(String.valueOf(id))
                 .issuedAt(ahora)
                 .expiresAt(ahora.plus(15, ChronoUnit.MINUTES))
                 .claim("email", email)
-                .claim("rol", rol.name())
                 .build();
         String token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
                 .getTokenValue();

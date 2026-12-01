@@ -24,6 +24,6 @@ class BannersPublicosController {
     @Operation(summary = "Banners vigentes del inicio, por orden",
             description = "Solo los que están dentro de su vigencia (inicio <= ahora < término). Máximo 7.")
     List<BannerResponse> vigentes() {
-        return banners.vigentes().stream().map(BannerResponse::de).toList();
+        return banners.vigentes().stream().map(BannerResponse::publico).toList();
     }
 }

@@ -34,7 +34,7 @@ import lombok.RequiredArgsConstructor;
 /** Direcciones, favoritos y alertas de stock (cualquier usuario con sesión, incluido el personal; el id sale siempre del token). */
 @RestController
 @RequestMapping("/api/v1/me")
-@PreAuthorize("hasAnyRole('CLIENTE','VENDEDOR','ADMIN')")
+@PreAuthorize("hasAnyRole('CLIENTE','DISENADOR','VENDEDOR','ADMIN')")
 @RequiredArgsConstructor
 @Tag(name = "Cliente · Cuenta")
 @SecurityRequirement(name = "bearer")

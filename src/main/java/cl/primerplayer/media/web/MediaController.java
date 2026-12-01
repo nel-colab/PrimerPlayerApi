@@ -28,7 +28,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
-/** Subida de archivos (VENDEDOR o ADMIN). Multipart con el campo {@code archivo}; máx. 5 MB; JPEG, PNG o WebP. */
+/** Subida de archivos (VENDEDOR o ADMIN; imágenes también DISENADOR). Multipart con el campo {@code archivo}; máx. 5 MB; JPEG, PNG o WebP. */
 @RestController
 @RequestMapping("/api/v1/admin/media")
 @PreAuthorize("hasAnyRole('VENDEDOR','ADMIN')")
@@ -40,6 +40,7 @@ class MediaController {
     private final ArchivosUseCase archivos;
 
     @PostMapping(value = "/imagenes", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('DISENADOR','VENDEDOR','ADMIN')")
     @Operation(summary = "Subir una imagen pública (productos y eventos)",
             description = "Devuelve {id, url}. Usa el id como archivoId en las imágenes del producto o del evento.")
     ResponseEntity<ArchivoResponse> imagen(@RequestParam("archivo") MultipartFile archivo,

@@ -8,6 +8,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -62,8 +63,8 @@ class AdminUsuariosJdbcAdapter implements AdminUsuariosRepositorio {
     public Indicadores indicadores(Instant ahora) {
         return jdbc.queryForObject("""
                 SELECT count(*) AS total,
-                       count(*) FILTER (WHERE u.rol = 'CLIENTE') AS clientes,
-                       count(*) FILTER (WHERE u.rol <> 'CLIENTE') AS internos,
+                       count(*) FILTER (WHERE u.roles = ARRAY['CLIENTE']::varchar(10)[]) AS clientes,
+                       count(*) FILTER (WHERE u.roles <> ARRAY['CLIENTE']::varchar(10)[]) AS internos,
                        count(*) FILTER (WHERE %s) AS baneados,
                        count(*) FILTER (WHERE u.lista_negra_motivo IS NOT NULL) AS lista_negra,
                        count(*) FILTER (WHERE u.email_verificado_en IS NULL) AS sin_verificar
@@ -80,7 +81,7 @@ class AdminUsuariosJdbcAdapter implements AdminUsuariosRepositorio {
 
     @Override
     public long adminsActivos(Instant ahora) {
-        Long n = jdbc.queryForObject("SELECT count(*)" + BASE + " AND u.rol = 'ADMIN' AND u.activo AND NOT " + BANEADO,
+        Long n = jdbc.queryForObject("SELECT count(*)" + BASE + " AND 'ADMIN' = ANY(u.roles) AND u.activo AND NOT " + BANEADO,
                 Long.class, utc(ahora));
         return n == null ? 0 : n;
     }
@@ -91,8 +92,9 @@ class AdminUsuariosJdbcAdapter implements AdminUsuariosRepositorio {
     }
 
     @Override
-    public void cambiarRol(long id, Rol rol, Instant ahora) {
-        jdbc.update("UPDATE usuario SET rol = ?, actualizado_en = ? WHERE id = ?", rol.name(), utc(ahora), id);
+    public void cambiarRoles(long id, Set<Rol> roles, Instant ahora) {
+        jdbc.update("UPDATE usuario SET rol = ?, roles = ?::varchar(10)[], actualizado_en = ? WHERE id = ?",
+                Rol.principal(roles).name(), "{" + String.join(",", RolesSql.nombres(roles)) + "}", utc(ahora), id);
     }
 
     @Override
@@ -140,7 +142,7 @@ class AdminUsuariosJdbcAdapter implements AdminUsuariosRepositorio {
             w.append(")");
         }
         if (!f.roles().isEmpty()) {
-            w.append(" AND u.rol IN (").append(String.join(",", f.roles().stream().map(r -> "?").toList())).append(")");
+            w.append(" AND u.roles && ARRAY[").append(String.join(",", f.roles().stream().map(r -> "?").toList())).append("]::varchar(10)[]");
             f.roles().forEach(r -> args.add(r.name()));
         }
         if (!f.estados().isEmpty()) {
@@ -175,7 +177,7 @@ class AdminUsuariosJdbcAdapter implements AdminUsuariosRepositorio {
         ListaNegra lista = rs.getString("lista_negra_motivo") == null ? null
                 : new ListaNegra(rs.getString("lista_negra_motivo"), instante(rs, "lista_negra_en"));
         return new UsuarioAdmin(rs.getLong("id"), rs.getString("email"), rs.getString("nombre"),
-                Rol.valueOf(rs.getString("rol")), rs.getString("telefono"), rs.getObject("email_verificado_en") != null,
+                RolesSql.de(rs), rs.getString("telefono"), rs.getObject("email_verificado_en") != null,
                 baneo, lista, rs.getBoolean("cambio_password_pendiente"), instante(rs, "creado_en"),
                 instante(rs, "ultimo_acceso_en"));
     }

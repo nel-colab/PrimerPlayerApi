@@ -3,6 +3,7 @@ package cl.primerplayer.identidad.api;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import cl.primerplayer.shared.api.Rol;
 
@@ -48,8 +49,22 @@ public interface CuentaUseCase {
      */
     void restablecerPassword(String email, String codigo, String nueva);
 
-    record Perfil(long id, String email, String nombre, Rol rol, String telefono, String rut, Instant miembroDesde,
+    record Perfil(long id, String email, String nombre, Set<Rol> roles, String telefono, String rut, Instant miembroDesde,
                   boolean emailVerificado, boolean cambioPasswordPendiente) {
+
+        public Perfil {
+            roles = Rol.normalizar(roles);
+        }
+
+        public Perfil(long id, String email, String nombre, Rol rol, String telefono, String rut, Instant miembroDesde,
+                      boolean emailVerificado, boolean cambioPasswordPendiente) {
+            this(id, email, nombre, Set.of(rol), telefono, rut, miembroDesde, emailVerificado, cambioPasswordPendiente);
+        }
+
+        /** Rol principal (el de mayor jerarquía). */
+        public Rol rol() {
+            return Rol.principal(roles);
+        }
 
         /** Campos de información personal que faltan (nombre, teléfono, RUT). Vacío = perfil completo. */
         public List<String> camposFaltantes() {

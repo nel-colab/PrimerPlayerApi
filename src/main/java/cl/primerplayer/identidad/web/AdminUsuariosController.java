@@ -11,6 +11,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -35,6 +36,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 
@@ -53,7 +55,7 @@ class AdminUsuariosController {
     @Operation(summary = "Buscar usuarios (más recientes primero)")
     Pagina<UsuarioAdminResponse> buscar(
             @Parameter(description = "nombre (sin tildes), correo o id") @RequestParam(required = false) String q,
-            @Parameter(description = "usuario | vendedor | admin; repetible") @RequestParam(required = false) List<String> rol,
+            @Parameter(description = "usuario | vendedor | disenador | admin; repetible") @RequestParam(required = false) List<String> rol,
             @Parameter(description = "activo | baneado | lista-negra | sin-verificar; repetible (OR)")
             @RequestParam(required = false) List<String> estado,
             @RequestParam(defaultValue = "0") int page,
@@ -68,8 +70,15 @@ class AdminUsuariosController {
         return usuarios.indicadores();
     }
 
+    @PutMapping("/{id}/roles")
+    @Operation(summary = "Asignar los roles", description = "Reemplaza todos: usuario, vendedor, disenador, admin (sin roles = usuario). 409 self-action / last-admin.")
+    UsuarioAdminResponse roles(@PathVariable long id, @Valid @RequestBody RolesRequest req, @AuthenticationPrincipal UsuarioActual a) {
+        Set<Rol> roles = req.roles().stream().map(Rol::deFrontend).collect(Collectors.toSet());
+        return UsuarioAdminResponse.de(usuarios.cambiarRoles(a.id(), id, roles));
+    }
+
     @PatchMapping("/{id}/rol")
-    @Operation(summary = "Cambiar el rol", description = "409 self-action / last-admin.")
+    @Operation(summary = "Dejar un solo rol", description = "409 self-action / last-admin. Para varios roles usa PUT /{id}/roles.")
     UsuarioAdminResponse rol(@PathVariable long id, @Valid @RequestBody RolRequest req, @AuthenticationPrincipal UsuarioActual a) {
         return UsuarioAdminResponse.de(usuarios.cambiarRol(a.id(), id, Rol.deFrontend(req.rol())));
     }
@@ -133,18 +142,22 @@ class AdminUsuariosController {
 
     record RolRequest(@Schema(example = "vendedor") @NotBlank String rol) {}
 
+    record RolesRequest(@Schema(example = "[\"vendedor\", \"disenador\"]") @NotNull @Size(max = 4) List<@NotBlank String> roles) {}
+
     record MotivoRequest(@NotBlank @Size(max = 300) String motivo) {}
 
     record BaneoRequest(@NotBlank @Size(max = 300) String motivo,
                         @Schema(description = "ISO o null = permanente", example = "2026-12-01T00:00:00-03:00") String hasta) {}
 
     record UsuarioAdminResponse(long id, String email, String nombre,
-                                @Schema(description = "usuario | vendedor | admin") String rol,
+                                @Schema(description = "rol principal: usuario | vendedor | disenador | admin") String rol,
+                                @Schema(description = "todos los roles, del mayor al menor") List<String> roles,
                                 String telefono, boolean emailVerificado, BaneoResponse baneo, ListaNegraResponse listaNegra,
                                 boolean cambioPasswordPendiente, OffsetDateTime creadoEn, OffsetDateTime ultimoAcceso) {
 
         static UsuarioAdminResponse de(UsuarioAdmin u) {
-            return new UsuarioAdminResponse(u.id(), u.email(), u.nombre(), u.rol().frontend(), u.telefono(),
+            return new UsuarioAdminResponse(u.id(), u.email(), u.nombre(), u.rol().frontend(),
+                    IdentidadWebMapper.rolesFrontend(u.roles()), u.telefono(),
                     u.emailVerificado(),
                     u.baneo() == null ? null : new BaneoResponse(u.baneo().motivo(), FechasTienda.enZona(u.baneo().hasta()),
                             FechasTienda.enZona(u.baneo().creadoEn())),

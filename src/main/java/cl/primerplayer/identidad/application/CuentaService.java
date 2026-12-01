@@ -207,7 +207,7 @@ class CuentaService implements CuentaUseCase {
     }
 
     private static Perfil aPerfil(FilaCuenta c) {
-        return new Perfil(c.id(), c.email(), c.nombre(), c.rol(), c.telefono(), c.rut(), c.creadoEn(),
+        return new Perfil(c.id(), c.email(), c.nombre(), c.roles(), c.telefono(), c.rut(), c.creadoEn(),
                 c.emailVerificadoEn() != null, c.cambioPasswordPendiente());
     }
 }
