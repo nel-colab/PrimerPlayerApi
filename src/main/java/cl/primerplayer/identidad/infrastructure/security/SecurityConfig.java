@@ -40,6 +40,7 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/categorias", "/api/v1/franquicias",
                                  "/api/v1/productos", "/api/v1/productos/*", "/api/v1/productos/*/relacionados",
                                  "/api/v1/eventos", "/api/v1/eventos/*", "/api/v1/agenda/ocupados",
+                                 "/api/v1/arriendos/consolas", "/api/v1/arriendos/disponibilidad",
                                  "/api/v1/banners", "/api/v1/inicio/paneles", "/api/v1/ofertas",
                                  "/api/v1/auth/google/config").permitAll()
                 .requestMatchers("/api/v1/openapi.json", "/api/v1/openapi.json/**",
