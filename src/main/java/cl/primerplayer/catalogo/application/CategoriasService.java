@@ -39,6 +39,18 @@ class CategoriasService implements ConsultarCategoriasUseCase {
 
     @Override
     @Transactional(readOnly = true)
+    public List<TipoProducto> tipos() {
+        return maestros.tiposProducto();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> editoriales() {
+        return maestros.editoriales();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<CategoriaEnUso> menu() {
         Map<String, List<FilaEnUso>> porCategoria = new LinkedHashMap<>();
         for (FilaEnUso fila : maestros.productosEnUso()) {

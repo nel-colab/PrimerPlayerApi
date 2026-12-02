@@ -46,6 +46,20 @@ class CatalogoPublicoController {
         return categorias.franquicias();
     }
 
+    @GetMapping("/tipos-producto")
+    @Operation(summary = "Tipos de producto por categoría",
+            description = "valor = lo que guarda el producto y usa el filtro ?tipo=; nombre = lo que se muestra. "
+                    + "franquicia/editorial null = vale para toda la categoría.")
+    List<ConsultarCategoriasUseCase.TipoProducto> tiposProducto() {
+        return categorias.tipos();
+    }
+
+    @GetMapping("/editoriales")
+    @Operation(summary = "Nombres de editoriales (marca de los juegos de mesa)")
+    List<String> editoriales() {
+        return categorias.editoriales();
+    }
+
     @GetMapping("/catalogo/menu")
     @Operation(summary = "Categorías en uso para el menú y los filtros de la tienda",
             description = "Solo categorías con productos publicados y con stock, en su orden. Cada una trae las "

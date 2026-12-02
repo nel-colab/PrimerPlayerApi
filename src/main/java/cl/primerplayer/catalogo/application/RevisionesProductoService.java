@@ -6,6 +6,7 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import cl.primerplayer.catalogo.api.DatosProducto;
 import cl.primerplayer.catalogo.api.RevisionDesactualizadaException;
 import cl.primerplayer.catalogo.api.RevisionNoPendienteException;
 import cl.primerplayer.catalogo.api.RevisionesProductoUseCase;
@@ -66,8 +67,8 @@ class RevisionesProductoService implements RevisionesProductoUseCase {
                 }
                 // Las reglas del rol del vendedor se validaron al proponer; aquí la categoría o una imagen pudieron
                 // dejar de existir entre medio.
-                referencias.validar(r.propuesto());
-                productos.actualizar(actual.actualizar(r.propuesto(), Rol.ADMIN, ahora), actual.version());
+                DatosProducto propuesto = referencias.validar(r.propuesto());
+                productos.actualizar(actual.actualizar(propuesto, Rol.ADMIN, ahora), actual.version());
             }
         }
         revisiones.resolver(r.id(), EstadoRevision.APROBADA, null, adminId, ahora);
@@ -87,11 +88,11 @@ class RevisionesProductoService implements RevisionesProductoUseCase {
         if (actual.version() != cambios.versionProducto()) {
             throw new ConflictoVersionException();
         }
-        referencias.validar(cambios.datos());
+        DatosProducto datos = referencias.validar(cambios.datos());
         var ahora = clock.instant();
 
         Producto base = actual.aprobado() ? actual : actual.aprobar(ahora);   // ALTA: aprobada, ya puede publicarse
-        Producto aplicado = base.actualizar(cambios.datos(), Rol.ADMIN, ahora);
+        Producto aplicado = base.actualizar(datos, Rol.ADMIN, ahora);
         productos.actualizar(aplicado, actual.version());
 
         revisiones.resolver(r.id(), EstadoRevision.APROBADA, null, adminId, ahora);
