@@ -13,6 +13,7 @@ import cl.primerplayer.catalogo.api.ConsultarCatalogoPublicoUseCase;
 import cl.primerplayer.catalogo.api.ConsultarCatalogoPublicoUseCase.FiltroCatalogo;
 import cl.primerplayer.catalogo.api.ConsultarCatalogoPublicoUseCase.OrdenCatalogo;
 import cl.primerplayer.catalogo.api.ConsultarCategoriasUseCase;
+import cl.primerplayer.catalogo.api.ConsultarCategoriasUseCase.CategoriaEnUso;
 import cl.primerplayer.catalogo.api.ConsultarCategoriasUseCase.NodoCategoria;
 import cl.primerplayer.catalogo.web.dto.CatalogoPaginaResponse;
 import cl.primerplayer.catalogo.web.dto.ProductoPublicoResponse;
@@ -43,6 +44,14 @@ class CatalogoPublicoController {
     @Operation(summary = "Nombres de franquicias")
     List<String> franquicias() {
         return categorias.franquicias();
+    }
+
+    @GetMapping("/catalogo/menu")
+    @Operation(summary = "Categorías en uso para el menú y los filtros de la tienda",
+            description = "Solo categorías con productos publicados y con stock, en su orden. Cada una trae las "
+                    + "franquicias (con sus tipos), tipos, plataformas y marcas con stock, de más a menos productos.")
+    List<CategoriaEnUso> menu() {
+        return categorias.menu();
     }
 
     @GetMapping("/productos")

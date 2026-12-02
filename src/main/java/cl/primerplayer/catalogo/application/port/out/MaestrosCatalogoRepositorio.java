@@ -16,4 +16,13 @@ public interface MaestrosCatalogoRepositorio {
     List<NodoCategoria> arbolCategorias();
 
     List<String> franquicias();
+
+    /**
+     * Productos publicados, no eliminados y con stock, contados por categoría y por combinación de franquicia, tipo,
+     * plataforma y marca. Ordenado por el {@code orden} de la categoría. Los valores vacíos llegan como {@code null}.
+     */
+    List<FilaEnUso> productosEnUso();
+
+    record FilaEnUso(String slug, String titulo, String franquicia, String tipo, String plataforma, String marca,
+                     long cantidad) {}
 }

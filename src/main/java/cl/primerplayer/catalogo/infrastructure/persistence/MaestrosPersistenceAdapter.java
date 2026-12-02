@@ -7,10 +7,12 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Sort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import cl.primerplayer.catalogo.api.ConsultarCategoriasUseCase.NodoCategoria;
 import cl.primerplayer.catalogo.application.port.out.MaestrosCatalogoRepositorio;
+import cl.primerplayer.catalogo.application.port.out.MaestrosCatalogoRepositorio.FilaEnUso;
 import lombok.RequiredArgsConstructor;
 
 @Component
@@ -19,6 +21,24 @@ class MaestrosPersistenceAdapter implements MaestrosCatalogoRepositorio {
 
     private final CategoriaJpaRepository categorias;
     private final FranquiciaJpaRepository franquicias;
+
+    /**
+     * Lo que ve la tienda: publicados (implica aprobados), no eliminados y con stock ({@code producto.stock} es el
+     * total de las variantes). Los textos vacíos cuentan como sin valor.
+     */
+    private static final String PRODUCTOS_EN_USO = """
+            SELECT c.slug, c.titulo, f.nombre AS franquicia,
+                   NULLIF(btrim(p.tipo), '') AS tipo, NULLIF(btrim(p.plataforma), '') AS plataforma,
+                   NULLIF(btrim(p.marca), '') AS marca, count(*) AS cantidad
+            FROM producto p
+            JOIN categoria c ON c.id = p.categoria_id
+            LEFT JOIN franquicia f ON f.id = p.franquicia_id
+            WHERE p.publicado AND p.eliminado_en IS NULL AND p.stock > 0
+            GROUP BY c.id, c.slug, c.titulo, c.orden, 3, 4, 5, 6
+            ORDER BY c.orden, c.id
+            """;
+
+    private final JdbcTemplate jdbc;
 
     @Override
     public Optional<Boolean> categoriaEsHoja(String slug) {
@@ -48,5 +68,12 @@ class MaestrosPersistenceAdapter implements MaestrosCatalogoRepositorio {
     @Override
     public List<String> franquicias() {
         return franquicias.findAll(Sort.by("nombre")).stream().map(FranquiciaEntity::getNombre).toList();
+    }
+
+    @Override
+    public List<FilaEnUso> productosEnUso() {
+        return jdbc.query(PRODUCTOS_EN_USO, (rs, n) -> new FilaEnUso(rs.getString("slug"), rs.getString("titulo"),
+                rs.getString("franquicia"), rs.getString("tipo"), rs.getString("plataforma"), rs.getString("marca"),
+                rs.getLong("cantidad")));
     }
 }
