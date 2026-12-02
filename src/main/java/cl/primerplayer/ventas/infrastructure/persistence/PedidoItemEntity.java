@@ -29,6 +29,9 @@ class PedidoItemEntity {
     @Column(nullable = false, length = 7)
     private String tipo;
 
+    @Column(name = "variante_id")
+    private Long varianteId;
+
     @Column(name = "producto_id")
     private Long productoId;
 

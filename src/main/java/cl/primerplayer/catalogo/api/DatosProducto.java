@@ -8,6 +8,9 @@ import java.util.List;
  * @param categoria          slug de una categoría hoja
  * @param franquicia         nombre de una franquicia existente, o {@code null}
  * @param limitePorCliente   {@code null} = ilimitado
+ * @param etiquetaVariante   la palabra con que la tienda nombra la variedad ("Color", "Pokémon", "Edición"…);
+ *                           {@code null} = producto sin variedad (una sola variante, sin nombre)
+ * @param variantes          variantes en el orden en que se muestran; vacía = no cambiar las que tenga
  */
 public record DatosProducto(
         String nombre,
@@ -23,13 +26,29 @@ public record DatosProducto(
         String codigoBarras,
         Integer limitePorCliente,
         boolean publicado,
-        List<ImagenProducto> imagenes) {
+        List<ImagenProducto> imagenes,
+        String etiquetaVariante,
+        List<DatosVariante> variantes) {
 
     public DatosProducto {
         imagenes = imagenes == null ? List.of() : List.copyOf(imagenes);
+        variantes = variantes == null ? List.of() : List.copyOf(variantes);
     }
 
-    /** Imagen por URL externa {@code https://}. TODO: {@code archivoId} cuando exista el módulo media. */
+    /** Sin variantes indicadas (se mantienen las que tenga el producto). */
+    public DatosProducto(String nombre, String descripcion, long precio, String categoria, String tipo, String idioma,
+                         String marca, String plataforma, String franquicia, String linea, String codigoBarras,
+                         Integer limitePorCliente, boolean publicado, List<ImagenProducto> imagenes) {
+        this(nombre, descripcion, precio, categoria, tipo, idioma, marca, plataforma, franquicia, linea, codigoBarras,
+                limitePorCliente, publicado, imagenes, null, List.of());
+    }
+
+    /** Los mismos datos con otras imágenes, publicación o variantes (para no repetir los 16 campos). */
+    public DatosProducto con(boolean publicado, List<ImagenProducto> imagenes) {
+        return new DatosProducto(nombre, descripcion, precio, categoria, tipo, idioma, marca, plataforma, franquicia,
+                linea, codigoBarras, limitePorCliente, publicado, imagenes, etiquetaVariante, variantes);
+    }
+
     /**
      * Imagen del producto: una URL {@code https://} externa o un {@code archivoId} subido a media (al leer, {@code url}
      * viene resuelta en ambos casos).
@@ -38,6 +57,21 @@ public record DatosProducto(
 
         public ImagenProducto(String url, boolean portada) {
             this(url, portada, null);
+        }
+    }
+
+    /**
+     * Una variante (color, modelo, edición…).
+     *
+     * @param id           {@code null} = variante nueva
+     * @param nombre       {@code null} solo en la variante única de un producto sin variedad
+     * @param codigoBarras opcional: código propio de la variante (si no, se usa el del producto)
+     * @param stock        solo lectura (lo escribe {@code inventario}); se ignora al guardar
+     */
+    public record DatosVariante(Long id, String nombre, String codigoBarras, int stock) {
+
+        public DatosVariante(Long id, String nombre, String codigoBarras) {
+            this(id, nombre, codigoBarras, 0);
         }
     }
 }

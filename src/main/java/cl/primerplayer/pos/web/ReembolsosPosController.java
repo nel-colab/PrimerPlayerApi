@@ -92,12 +92,13 @@ class ReembolsosPosController {
 
     private static SolicitudReembolso solicitud(ReembolsoPosRequest req) {
         var lineas = req.items().stream()
-                .map(i -> new LineaReembolso(i.type(), i.itemId(), i.quantity(), Boolean.TRUE.equals(i.damaged())))
+                .map(i -> new LineaReembolso(i.type(), i.itemId(), i.quantity(), Boolean.TRUE.equals(i.damaged()),
+                        i.varianteId()))
                 .toList();
         var d = req.devolucion();
         var c = req.cambio();
         List<LineaCarrito> cambio = c == null ? List.of()
-                : c.lineas().stream().map(l -> new LineaCarrito(l.type(), l.itemId(), l.quantity())).toList();
+                : c.lineas().stream().map(l -> new LineaCarrito(l.type(), l.itemId(), l.quantity(), l.varianteId())).toList();
         return new SolicitudReembolso(req.codigoVenta(), lineas, req.motivo(),
                 d == null || d.medio() == null || d.medio().isBlank() ? null : d.medio().strip(),
                 d == null ? null : d.referencia(), cambio,

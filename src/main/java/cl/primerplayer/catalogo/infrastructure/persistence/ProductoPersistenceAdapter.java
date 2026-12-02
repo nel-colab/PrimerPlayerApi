@@ -41,6 +41,7 @@ class ProductoPersistenceAdapter implements ProductoRepositorio {
     private final FranquiciaJpaRepository franquicias;
     private final ProductoFiltros filtros;
     private final ImagenesResueltas resueltas;
+    private final VariantesJdbc variantes;
 
     @Override
     public Optional<Producto> buscarActivo(long id) {
@@ -63,7 +64,15 @@ class ProductoPersistenceAdapter implements ProductoRepositorio {
 
     @Override
     public List<Producto> buscarPorCodigoBarras(String codigo) {
-        return enLote(productos.findAllByCodigoBarrasAndEliminadoEnIsNullOrderByIdAsc(codigo));
+        List<ProductoEntity> filas = new java.util.ArrayList<>(
+                productos.findAllByCodigoBarrasAndEliminadoEnIsNullOrderByIdAsc(codigo));
+        Set<Long> ya = filas.stream().map(ProductoEntity::getId).collect(Collectors.toSet());
+        List<Long> porVariante = variantes.productosConCodigo(codigo).stream().filter(id -> !ya.contains(id)).toList();
+        if (!porVariante.isEmpty()) {   // también por el código propio de una variante
+            filas.addAll(productos.findAllById(porVariante));
+            filas.sort(java.util.Comparator.comparing(ProductoEntity::getId));
+        }
+        return enLote(filas);
     }
 
     @Override
@@ -98,7 +107,17 @@ class ProductoPersistenceAdapter implements ProductoRepositorio {
             throw traducir(ex, p.datos().codigoBarras(), p.datos().nombre());
         }
         reemplazarImagenes(e.getId(), p.datos().imagenes());
+        sincronizarVariantes(e.getId(), p.datos());
         return completo(e);   // URLs resueltas
+    }
+
+    /** La base crea la variante única al insertar; aquí se aplican las variantes pedidas (vacía = sin cambios). */
+    private void sincronizarVariantes(long productoId, DatosProducto d) {
+        boolean soloUnica = d.variantes().size() == 1 && d.variantes().getFirst().id() == null
+                && d.variantes().getFirst().nombre() == null && d.variantes().getFirst().codigoBarras() == null;
+        if (!d.variantes().isEmpty() && !soloUnica) {
+            variantes.sincronizar(productoId, d.variantes());
+        }
     }
 
     @Override
@@ -119,6 +138,7 @@ class ProductoPersistenceAdapter implements ProductoRepositorio {
         if (!anteriores.equals(p.datos().imagenes())) {
             reemplazarImagenes(e.getId(), p.datos().imagenes());
         }
+        sincronizarVariantes(e.getId(), p.datos());
         return completo(e);   // URLs resueltas
     }
 
@@ -153,6 +173,9 @@ class ProductoPersistenceAdapter implements ProductoRepositorio {
                 .orElseThrow(() -> new ValidacionException("franquicia", "La franquicia no existe.")));
         e.setLinea(d.linea());
         e.setCodigoBarras(d.codigoBarras());
+        if (!d.variantes().isEmpty()) {   // sin variantes en el request: se mantienen etiqueta y variantes
+            e.setEtiquetaVariante(d.etiquetaVariante());
+        }
         e.setLimitePorCliente(d.limitePorCliente());
         e.setPublicado(d.publicado());
         e.setAprobacion(p.aprobacion());
@@ -182,7 +205,8 @@ class ProductoPersistenceAdapter implements ProductoRepositorio {
     /** Un producto con sus imágenes y si tiene una edición pendiente. */
     private Producto completo(ProductoEntity e) {
         boolean cambioPendiente = !productos.conEdicionPendiente(List.of(e.getId())).isEmpty();
-        return aDominio(e, imagenesDe(imagenes.findByProductoIdOrderByPosicion(e.getId())), cambioPendiente);
+        return aDominio(e, imagenesDe(imagenes.findByProductoIdOrderByPosicion(e.getId())), cambioPendiente,
+                variantes.activas(List.of(e.getId())).getOrDefault(e.getId(), List.of()));
     }
 
     /** Varios productos: imágenes (URLs de archivos resueltas) y ediciones pendientes en una consulta cada una. */
@@ -193,16 +217,19 @@ class ProductoPersistenceAdapter implements ProductoRepositorio {
         List<Long> ids = filas.stream().map(ProductoEntity::getId).toList();
         Map<Long, List<ImagenProducto>> imgs = resueltas.porProducto(imagenes.findByProductoIdIn(ids));
         Set<Long> conCambio = new HashSet<>(productos.conEdicionPendiente(ids));
+        Map<Long, List<DatosProducto.DatosVariante>> vs = variantes.activas(ids);
         return filas.stream()
-                .map(e -> aDominio(e, imgs.getOrDefault(e.getId(), List.of()), conCambio.contains(e.getId())))
+                .map(e -> aDominio(e, imgs.getOrDefault(e.getId(), List.of()), conCambio.contains(e.getId()),
+                        vs.getOrDefault(e.getId(), List.of())))
                 .toList();
     }
 
-    private static Producto aDominio(ProductoEntity e, List<ImagenProducto> imagenes, boolean cambioPendiente) {
+    private static Producto aDominio(ProductoEntity e, List<ImagenProducto> imagenes, boolean cambioPendiente,
+                                     List<DatosProducto.DatosVariante> vs) {
         DatosProducto d = new DatosProducto(e.getNombre(), e.getDescripcion(), e.getPrecio(),
                 e.getCategoria().getSlug(), e.getTipo(), e.getIdioma(), e.getMarca(), e.getPlataforma(),
                 e.getFranquicia() == null ? null : e.getFranquicia().getNombre(), e.getLinea(), e.getCodigoBarras(),
-                e.getLimitePorCliente(), e.isPublicado(), imagenes);
+                e.getLimitePorCliente(), e.isPublicado(), imagenes, e.getEtiquetaVariante(), vs);
         return Producto.reconstituir(e.getId(), d, e.getStock(), e.getPopularidad(), e.getFechaIngreso(),
                 e.getVersion(), e.getActualizadoEn(), e.getEliminadoEn(), e.getAprobacion(), cambioPendiente);
     }

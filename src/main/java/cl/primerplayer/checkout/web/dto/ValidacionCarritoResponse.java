@@ -20,5 +20,5 @@ public record ValidacionCarritoResponse(
      * @param maxAllowed unidades que el cliente aún puede comprar por su límite ({@code null} = sin límite o sin sesión)
      */
     public record Linea(String type, long itemId, String name, int quantity, long unitPrice, long subtotal,
-                        Integer available, Integer maxAllowed) {}
+                        Integer available, Integer maxAllowed, Long varianteId) {}
 }

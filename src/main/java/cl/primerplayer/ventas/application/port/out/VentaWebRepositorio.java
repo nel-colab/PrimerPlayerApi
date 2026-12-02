@@ -54,7 +54,13 @@ public interface VentaWebRepositorio {
                        List<ItemNuevo> items) {}
 
     /** @param tipo {@code product} o {@code event} */
-    record ItemNuevo(String tipo, long itemId, String nombre, int cantidad, long precioUnitario) {}
+    record ItemNuevo(String tipo, long itemId, String nombre, int cantidad, long precioUnitario, Long varianteId) {
 
-    record ProductoDelPedido(long productoId, int cantidad) {}
+        public ItemNuevo(String tipo, long itemId, String nombre, int cantidad, long precioUnitario) {
+            this(tipo, itemId, nombre, cantidad, precioUnitario, null);
+        }
+    }
+
+    /** @param varianteId {@code null} en ventas anteriores a las variantes */
+    record ProductoDelPedido(long productoId, int cantidad, Long varianteId) {}
 }

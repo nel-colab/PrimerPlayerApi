@@ -27,24 +27,35 @@ public record ProductoPublico(
         int popularidad,
         LocalDate fechaIngreso,
         List<ImagenProducto> imagenes,
-        Oferta oferta) {
+        Oferta oferta,
+        String etiquetaVariante,
+        List<DatosProducto.DatosVariante> variantes) {
 
     public ProductoPublico {
         imagenes = imagenes == null ? List.of() : List.copyOf(imagenes);
+        variantes = variantes == null ? List.of() : List.copyOf(variantes);
     }
 
-    /** Sin descuento. */
+    /** Sin descuento ni variedad. */
     public ProductoPublico(long id, String nombre, String descripcion, long precio, String categoria, String tipo,
                            String idioma, String marca, String plataforma, String franquicia, String linea,
                            Integer limitePorCliente, int stock, int popularidad, LocalDate fechaIngreso,
                            List<ImagenProducto> imagenes) {
         this(id, nombre, descripcion, precio, categoria, tipo, idioma, marca, plataforma, franquicia, linea,
-                limitePorCliente, stock, popularidad, fechaIngreso, imagenes, null);
+                limitePorCliente, stock, popularidad, fechaIngreso, imagenes, null, null, List.of());
     }
 
     /** Con el descuento vigente: {@code precio} pasa a ser el precio a pagar (el que cobran web y mostrador). */
     public ProductoPublico conOferta(Oferta o) {
         return new ProductoPublico(id, nombre, descripcion, o.precioOferta(), categoria, tipo, idioma, marca,
-                plataforma, franquicia, linea, limitePorCliente, stock, popularidad, fechaIngreso, imagenes, o);
+                plataforma, franquicia, linea, limitePorCliente, stock, popularidad, fechaIngreso, imagenes, o,
+                etiquetaVariante, variantes);
+    }
+
+    /** Con la variedad del producto (solo si tiene etiqueta: si no, su variante única no se muestra). */
+    public ProductoPublico conVariantes(String etiqueta, List<DatosProducto.DatosVariante> vs) {
+        return new ProductoPublico(id, nombre, descripcion, precio, categoria, tipo, idioma, marca, plataforma,
+                franquicia, linea, limitePorCliente, stock, popularidad, fechaIngreso, imagenes, oferta, etiqueta,
+                etiqueta == null ? List.of() : vs);
     }
 }

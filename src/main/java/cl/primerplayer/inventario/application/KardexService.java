@@ -21,7 +21,7 @@ class KardexService implements ConsultarKardexUseCase {
     @Override
     @Transactional(readOnly = true)
     public Pagina<Movimiento> movimientos(long productoId, int page, int size) {
-        if (!stock.existe(productoId)) {
+        if (stock.totalProducto(productoId).isEmpty()) {
             throw new RecursoNoEncontradoException("El producto " + productoId + " no existe.");
         }
         return kardex.deProducto(productoId, page, size).map(KardexService::vista);
@@ -29,6 +29,6 @@ class KardexService implements ConsultarKardexUseCase {
 
     private static Movimiento vista(MovimientoStock m) {
         return new Movimiento(m.id(), m.tipo(), m.cantidad(), m.stockResultante(), m.referencia(), m.motivo(),
-                m.usuarioId(), m.creadoEn());
+                m.usuarioId(), m.creadoEn(), m.varianteId(), m.varianteNombre());
     }
 }

@@ -20,13 +20,13 @@ public record VentaReembolsableResponse(
 
     /** @param available unidades que aún se pueden devolver */
     public record Item(String type, long itemId, String name, int quantity, int refunded, int available,
-                       long unitPrice) {}
+                       long unitPrice, Long varianteId) {}
 
     public static VentaReembolsableResponse de(VentaReembolsable v) {
         return new VentaReembolsableResponse(PedidoResponse.de(v.venta()), v.elegible(), v.motivoNoElegible(),
                 v.detalle(), FechasTienda.enZona(v.plazoHasta()),
                 v.items().stream().map(i -> new Item(i.tipo(), i.itemId(), i.nombre(), i.cantidad(), i.reembolsada(),
-                        i.disponible(), i.precioUnitario())).toList(),
+                        i.disponible(), i.precioUnitario(), i.varianteId())).toList(),
                 v.reembolsos().stream().map(ReembolsoResponse::de).toList());
     }
 }

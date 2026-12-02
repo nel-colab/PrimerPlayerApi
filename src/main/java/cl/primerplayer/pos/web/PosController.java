@@ -48,7 +48,7 @@ class PosController {
         var v = pos.validar(lineas(req));
         return new ValidacionPosResponse(
                 v.lineas().stream().map(l -> new ValidacionPosResponse.Linea(l.tipo(), l.itemId(), l.nombre(),
-                        l.cantidad(), l.precioUnitario(), l.subtotal(), l.disponible())).toList(),
+                        l.cantidad(), l.precioUnitario(), l.subtotal(), l.disponible(), l.varianteId())).toList(),
                 v.total(), v.valido(), v.errores());
     }
 
@@ -80,7 +80,7 @@ class PosController {
     }
 
     private static List<LineaCarrito> lineas(VentaPosRequest req) {
-        return req.lineas().stream().map(l -> new LineaCarrito(l.type(), l.itemId(), l.quantity())).toList();
+        return req.lineas().stream().map(l -> new LineaCarrito(l.type(), l.itemId(), l.quantity(), l.varianteId())).toList();
     }
 
     private static List<PagoMostrador> pagos(VentaPosRequest req) {

@@ -23,7 +23,8 @@ public record ReembolsoPosRequest(
             @Schema(example = "product", description = "product | event") @NotNull String type,
             @Schema(example = "42") @NotNull Long itemId,
             @Schema(example = "1") @NotNull Integer quantity,
-            @Schema(description = "Solo productos: true = viene dañado y no vuelve al stock (merma)") Boolean damaged) {}
+            @Schema(description = "Solo productos: true = viene dañado y no vuelve al stock (merma)") Boolean damaged,
+            @Schema(description = "variante devuelta (la de la venta)") Long varianteId) {}
 
     public record Devolucion(
             @Schema(example = "efectivo", description = "efectivo | transferencia | debito | credito | prepago | "

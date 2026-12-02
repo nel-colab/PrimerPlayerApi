@@ -49,7 +49,12 @@ public interface VentaWebUseCase {
     List<Long> vencidos(int limite);
 
     /** @param tipo {@code product} o {@code event} */
-    record LineaCarrito(String tipo, long itemId, int cantidad) {
+    /** @param varianteId variante elegida (color, modelo…); {@code null} si el producto no tiene variedad */
+    record LineaCarrito(String tipo, long itemId, int cantidad, Long varianteId) {
+
+        public LineaCarrito(String tipo, long itemId, int cantidad) {
+            this(tipo, itemId, cantidad, null);
+        }
 
         public boolean esProducto() {
             return "product".equals(tipo);
@@ -61,7 +66,13 @@ public interface VentaWebUseCase {
      * @param maxPermitido unidades que el cliente aún puede comprar por su límite ({@code null} = sin límite o visitante)
      */
     record LineaValidada(String tipo, long itemId, String nombre, int cantidad, long precioUnitario, long subtotal,
-                         Integer disponible, Integer maxPermitido) {}
+                         Integer disponible, Integer maxPermitido, Long varianteId) {
+
+        public LineaValidada(String tipo, long itemId, String nombre, int cantidad, long precioUnitario, long subtotal,
+                             Integer disponible, Integer maxPermitido) {
+            this(tipo, itemId, nombre, cantidad, precioUnitario, subtotal, disponible, maxPermitido, null);
+        }
+    }
 
     record ValidacionCarrito(List<LineaValidada> lineas, long total, List<ErrorLinea> errores) {
 

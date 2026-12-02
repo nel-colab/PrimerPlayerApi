@@ -58,7 +58,13 @@ public interface ReembolsosUseCase {
      *
      * @param danado solo productos: {@code true} = no vuelve al stock (merma)
      */
-    record LineaReembolso(String tipo, long itemId, int cantidad, boolean danado) {}
+    /** @param varianteId variante devuelta (si la venta tiene el mismo producto en varias variantes) */
+    record LineaReembolso(String tipo, long itemId, int cantidad, boolean danado, Long varianteId) {
+
+        public LineaReembolso(String tipo, long itemId, int cantidad, boolean danado) {
+            this(tipo, itemId, cantidad, danado, null);
+        }
+    }
 
     /**
      * @param medio  obligatorio si queda dinero por devolver; se ignora si todo va al cambio
@@ -120,5 +126,11 @@ public interface ReembolsosUseCase {
 
     /** @param disponible unidades que aún se pueden devolver */
     record ItemReembolsable(String tipo, long itemId, String nombre, int cantidad, int reembolsada, int disponible,
-                            long precioUnitario) {}
+                            long precioUnitario, Long varianteId) {
+
+        public ItemReembolsable(String tipo, long itemId, String nombre, int cantidad, int reembolsada, int disponible,
+                                long precioUnitario) {
+            this(tipo, itemId, nombre, cantidad, reembolsada, disponible, precioUnitario, null);
+        }
+    }
 }

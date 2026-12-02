@@ -73,6 +73,8 @@ public final class RevisionDtos {
             Integer limitePorUsuario,
             boolean publicado,
             String imagen,
-            List<ImagenDto> imagenes) {
+            List<ImagenDto> imagenes,
+            String etiquetaVariante,
+            List<VarianteDto> variantes) {
     }
 }

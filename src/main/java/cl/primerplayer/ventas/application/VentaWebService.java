@@ -123,7 +123,8 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
         // Los productos se llevan en el momento; si solo hay cupos de eventos, la venta queda pagada.
         EstadoPedido estado = lineas.stream().anyMatch(LineaCarrito::esProducto) ? EstadoPedido.ENTREGADO : EstadoPedido.PAGADO;
         List<ItemNuevo> items = v.lineas().stream()
-                .map(l -> new ItemNuevo(l.tipo(), l.itemId(), l.nombre(), l.cantidad(), l.precioUnitario())).toList();
+                .map(l -> new ItemNuevo(l.tipo(), l.itemId(), l.nombre(), l.cantidad(), l.precioUnitario(),
+                        l.varianteId())).toList();
         long pedidoId = pedidos.insertar(new NuevoPedido(codigo, mostrador, vendedorId, "tienda", estado, v.total(),
                 idempotencyKey, hashCuerpo, null, ahora, ahora, items));
 
@@ -150,7 +151,8 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
         }
         var productos = p.items().stream().filter(Pedido.Item::esProducto).toList();
         if (!productos.isEmpty()) {
-            inventario.reponer(productos.stream().map(i -> new LineaStock(i.itemId(), i.cantidad())).toList(),
+            inventario.reponer(productos.stream().map(i -> new LineaStock(i.itemId(), i.varianteId(), i.cantidad()))
+                            .toList(),
                     TipoMovimiento.ANULACION, p.codigo());
         }
         inscripciones.liberar(p.id(), false);
@@ -163,7 +165,7 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
         List<Integer> idxProductos = indices(lineas, true);
         if (!idxProductos.isEmpty()) {
             try {
-                inventario.descontar(idxProductos.stream().map(i -> new LineaStock(lineas.get(i).itemId(),
+                inventario.descontar(idxProductos.stream().map(i -> new LineaStock(lineas.get(i).itemId(), lineas.get(i).varianteId(),
                         lineas.get(i).cantidad())).toList(), tipo, codigo);
             } catch (ExcepcionNegocio e) {
                 throw reindexar(e, idxProductos);
@@ -221,7 +223,8 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
         String codigo = pedidos.siguienteCodigo(ahora.atZone(FechasTienda.ZONA).getYear());
         Instant expiraEn = ahora.plus(reserva);
         List<ItemNuevo> items = v.lineas().stream()
-                .map(l -> new ItemNuevo(l.tipo(), l.itemId(), l.nombre(), l.cantidad(), l.precioUnitario())).toList();
+                .map(l -> new ItemNuevo(l.tipo(), l.itemId(), l.nombre(), l.cantidad(), l.precioUnitario(),
+                        l.varianteId())).toList();
         long pedidoId = pedidos.insertar(new NuevoPedido(codigo, clienteId, null, "web", EstadoPedido.PENDIENTE_PAGO,
                 v.total(), idempotencyKey, hashCuerpo, expiraEn, null, ahora, items));
 
@@ -263,7 +266,8 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
         boolean vencido = destino == EstadoPedido.EXPIRADO;
         var productos = pedidos.productosDe(pedidoId);
         if (!productos.isEmpty()) {
-            inventario.reponer(productos.stream().map(p -> new LineaStock(p.productoId(), p.cantidad())).toList(),
+            inventario.reponer(productos.stream().map(p -> new LineaStock(p.productoId(), p.varianteId(), p.cantidad()))
+                            .toList(),
                     vencido ? TipoMovimiento.RESERVA_EXPIRADA : TipoMovimiento.ANULACION, pedidos.codigoDe(pedidoId));
         }
         inscripciones.liberar(pedidoId, vencido);
@@ -290,7 +294,7 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
             if (!"product".equals(l.tipo()) && !"event".equals(l.tipo())) {
                 throw new ValidacionException("lineas", "type debe ser product o event.");
             }
-            if (!vistos.add(l.tipo() + ":" + l.itemId())) {
+            if (!vistos.add(l.tipo() + ":" + l.itemId() + ":" + l.varianteId())) {
                 throw new ValidacionException("lineas", "Hay ítems repetidos: agrúpalos en una sola línea.");
             }
         }
@@ -303,6 +307,8 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
         List<LineaValidada> validadas = new ArrayList<>();
         List<ErrorLinea> errores = new ArrayList<>();
         long total = 0;
+        // El límite por cliente es del producto: suma todas sus variantes del carrito
+        Map<Long, Integer> pedidoPorProducto = new java.util.HashMap<>();
 
         for (int i = 0; i < lineas.size(); i++) {
             LineaCarrito l = lineas.get(i);
@@ -316,6 +322,8 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
             Integer disponible = null;
             Integer maxPermitido = null;
             String error = null;
+            Long varianteId = null;
+            int pedidoAcumulado = l.cantidad();
 
             if (l.esProducto()) {
                 ProductoPublico p = productos.get(l.itemId());
@@ -325,11 +333,25 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
                     nombre = p.nombre();
                     precio = p.precio();
                     disponible = p.stock();
+                    pedidoAcumulado = pedidoPorProducto.merge(p.id(), Math.max(l.cantidad(), 0), Integer::sum);
                     maxPermitido = restante(p.limitePorCliente(), clienteId == null ? 0
                             : pedidos.cantidadComprada(clienteId, p.id()), clienteId);
-                    if (p.stock() == 0) {
+                    if (!p.variantes().isEmpty()) {
+                        // Producto con variedad: la línea dice cuál (color, modelo…) y el stock es el de esa variante
+                        var v = p.variantes().stream().filter(x -> x.id().equals(l.varianteId())).findFirst();
+                        if (l.varianteId() == null) {
+                            error = "variant-required";
+                        } else if (v.isEmpty()) {
+                            error = "item-unavailable";
+                        } else {
+                            varianteId = v.get().id();
+                            nombre = p.nombre() + " — " + v.get().nombre();
+                            disponible = v.get().stock();
+                        }
+                    }
+                    if (error == null && disponible == 0) {
                         error = "out-of-stock";
-                    } else if (l.cantidad() > p.stock()) {
+                    } else if (error == null && l.cantidad() > disponible) {
                         error = "stock-limit";
                     }
                 }
@@ -350,7 +372,7 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
                     }
                 }
             }
-            if (error == null && maxPermitido != null && l.cantidad() > maxPermitido) {
+            if (error == null && maxPermitido != null && pedidoAcumulado > maxPermitido) {
                 error = "purchase-limit";
             }
             if (error != null && cantidadOk) {
@@ -360,7 +382,7 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
             long subtotal = cantidadOk ? precio * l.cantidad() : 0;
             total += subtotal;
             validadas.add(new LineaValidada(l.tipo(), l.itemId(), nombre, l.cantidad(), precio, subtotal,
-                    disponible, maxPermitido));
+                    disponible, maxPermitido, varianteId));
         }
         return new ValidacionCarrito(validadas, total, errores);
     }
@@ -415,6 +437,7 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
             case "event-full" -> "No quedan cupos suficientes en algún evento.";
             case "event-past" -> "Algún evento del carrito ya ocurrió.";
             case "purchase-limit" -> "Superas el límite de compra por cliente en algún ítem.";
+            case "variant-required" -> "Elige el color, modelo o variante de cada producto.";
             default -> "El carrito tiene problemas.";
         };
     }

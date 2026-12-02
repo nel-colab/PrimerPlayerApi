@@ -12,5 +12,7 @@ public record CarritoRequest(@NotNull @Valid List<Linea> lineas) {
     public record Linea(
             @Schema(example = "product", description = "product | event") @NotNull String type,
             @Schema(example = "42") @NotNull Long itemId,
-            @Schema(example = "2", description = "1 a 999") @NotNull Integer quantity) {}
+            @Schema(example = "2", description = "1 a 999") @NotNull Integer quantity,
+            @Schema(example = "7", description = "variante (color, modelo…); obligatoria si el producto tiene variedad")
+            Long varianteId) {}
 }

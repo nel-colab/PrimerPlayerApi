@@ -47,7 +47,8 @@ class CheckoutController {
         var v = checkout.validar(clienteId, lineas(req));
         return new ValidacionCarritoResponse(
                 v.lineas().stream().map(l -> new ValidacionCarritoResponse.Linea(l.tipo(), l.itemId(), l.nombre(),
-                        l.cantidad(), l.precioUnitario(), l.subtotal(), l.disponible(), l.maxPermitido())).toList(),
+                        l.cantidad(), l.precioUnitario(), l.subtotal(), l.disponible(), l.maxPermitido(), l.varianteId()))
+                        .toList(),
                 v.total(), v.valido(), v.errores());
     }
 
@@ -74,7 +75,7 @@ class CheckoutController {
     }
 
     private static List<LineaCarrito> lineas(CarritoRequest req) {
-        return req.lineas().stream().map(l -> new LineaCarrito(l.type(), l.itemId(), l.quantity())).toList();
+        return req.lineas().stream().map(l -> new LineaCarrito(l.type(), l.itemId(), l.quantity(), l.varianteId())).toList();
     }
 
     private static UUID clave(String valor) {

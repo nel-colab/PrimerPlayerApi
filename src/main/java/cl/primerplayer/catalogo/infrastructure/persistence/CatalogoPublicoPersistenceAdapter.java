@@ -46,6 +46,7 @@ class CatalogoPublicoPersistenceAdapter implements CatalogoPublicoRepositorio {
     private final ProductoFiltros filtros;
     private final ImagenesResueltas resueltas;
     private final EntityManager em;
+    private final VariantesJdbc variantes;
 
     /** Dimensiones filtrables por valor exacto (y con faceta). */
     private enum Dimension {
@@ -220,7 +221,11 @@ class CatalogoPublicoPersistenceAdapter implements CatalogoPublicoRepositorio {
         }
         List<Long> ids = entidades.stream().map(ProductoEntity::getId).toList();
         Map<Long, List<ImagenProducto>> imgs = resueltas.porProducto(imagenes.findByProductoIdIn(ids));
-        return entidades.stream().map(e -> aPublico(e, imgs.getOrDefault(e.getId(), List.of()))).toList();
+        Map<Long, List<cl.primerplayer.catalogo.api.DatosProducto.DatosVariante>> vs = variantes.activas(ids);
+        return entidades.stream()
+                .map(e -> aPublico(e, imgs.getOrDefault(e.getId(), List.of()))
+                        .conVariantes(e.getEtiquetaVariante(), vs.getOrDefault(e.getId(), List.of())))
+                .toList();
     }
 
     private static ProductoPublico aPublico(ProductoEntity e, List<ImagenProducto> imagenes) {

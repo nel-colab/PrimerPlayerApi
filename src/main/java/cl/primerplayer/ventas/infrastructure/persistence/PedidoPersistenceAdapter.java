@@ -127,7 +127,8 @@ class PedidoPersistenceAdapter implements PedidoRepositorio {
                 e.getActualizadoEn(),
                 filas.stream().map(i -> new Pedido.Item(i.getTipo(),
                         "product".equals(i.getTipo()) ? i.getProductoId() : i.getEventoId(),
-                        i.getNombre(), i.getCantidad(), i.getPrecioUnitario(), i.getSubtotal())).toList());
+                        i.getNombre(), i.getCantidad(), i.getPrecioUnitario(), i.getSubtotal(), i.getVarianteId()))
+                        .toList());
     }
 }
 
