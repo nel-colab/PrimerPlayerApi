@@ -38,6 +38,7 @@ class SecurityConfig {
                 // return_url de Webpay: lo llama el navegador del cliente que vuelve de Transbank (sin Bearer)
                 .requestMatchers("/api/v1/pagos/webpay/retorno").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/categorias", "/api/v1/franquicias", "/api/v1/catalogo/menu",
+                                 "/api/v1/tipos-producto", "/api/v1/editoriales",
                                  "/api/v1/productos", "/api/v1/productos/*", "/api/v1/productos/*/relacionados",
                                  "/api/v1/eventos", "/api/v1/eventos/*", "/api/v1/agenda/ocupados",
                                  "/api/v1/arriendos/consolas", "/api/v1/arriendos/disponibilidad",

@@ -61,7 +61,7 @@ class ProductosAdminIntegracionTest {
 
     static String json(String nombre, String categoria, String codigo, Integer limite) {
         return """
-            {"nombre":"%s","descripcion":"Sobre de 10 cartas","precio":4990,"categoria":"%s","tipo":"Sobre",
+            {"nombre":"%s","descripcion":"Sobre de 10 cartas","precio":4990,"categoria":"%s","tipo":null,
              "idioma":"Inglés","franquicia":"Pokémon","codigoBarras":%s,"limitePorUsuario":%s,"publicado":true,
              "imagenes":[{"url":"https://cdn.test/a.webp","portada":true},{"url":"https://cdn.test/b.webp","portada":false}]}
             """.formatted(nombre, categoria, codigo == null ? "null" : "\"" + codigo + "\"", limite);

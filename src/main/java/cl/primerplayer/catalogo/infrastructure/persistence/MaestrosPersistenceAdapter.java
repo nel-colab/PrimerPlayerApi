@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import cl.primerplayer.catalogo.api.ConsultarCategoriasUseCase.NodoCategoria;
+import cl.primerplayer.catalogo.api.ConsultarCategoriasUseCase.TipoProducto;
 import cl.primerplayer.catalogo.application.port.out.MaestrosCatalogoRepositorio;
 import cl.primerplayer.catalogo.application.port.out.MaestrosCatalogoRepositorio.FilaEnUso;
 import lombok.RequiredArgsConstructor;
@@ -75,5 +76,39 @@ class MaestrosPersistenceAdapter implements MaestrosCatalogoRepositorio {
         return jdbc.query(PRODUCTOS_EN_USO, (rs, n) -> new FilaEnUso(rs.getString("slug"), rs.getString("titulo"),
                 rs.getString("franquicia"), rs.getString("tipo"), rs.getString("plataforma"), rs.getString("marca"),
                 rs.getLong("cantidad")));
+    }
+
+    private static final String TIPOS = """
+            SELECT c.slug, t.valor, t.nombre, f.nombre AS franquicia, e.nombre AS editorial, t.orden
+            FROM tipo_producto t
+            JOIN categoria c ON c.id = t.categoria_id
+            LEFT JOIN franquicia f ON f.id = t.franquicia_id
+            LEFT JOIN editorial e ON e.id = t.editorial_id
+            """;
+
+    @Override
+    public List<TipoProducto> tiposProducto() {
+        return jdbc.query(TIPOS + " ORDER BY c.orden, c.id, t.orden, lower(t.nombre), t.id",
+                (rs, n) -> tipoProducto(rs));
+    }
+
+    @Override
+    public Optional<TipoProducto> tipoProducto(String categoriaSlug, String texto) {
+        // Primero por valor: si un nombre coincide con el valor de otro tipo, manda el valor.
+        return jdbc.query(TIPOS + """
+                 WHERE c.slug = ? AND (lower(t.valor) = lower(btrim(?)) OR lower(t.nombre) = lower(btrim(?)))
+                 ORDER BY (lower(t.valor) = lower(btrim(?))) DESC
+                 LIMIT 1
+                """, (rs, n) -> tipoProducto(rs), categoriaSlug, texto, texto, texto).stream().findFirst();
+    }
+
+    @Override
+    public List<String> editoriales() {
+        return jdbc.queryForList("SELECT nombre FROM editorial ORDER BY lower(nombre), id", String.class);
+    }
+
+    private static TipoProducto tipoProducto(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new TipoProducto(rs.getString("slug"), rs.getString("valor"), rs.getString("nombre"),
+                rs.getString("franquicia"), rs.getString("editorial"), rs.getInt("orden"));
     }
 }

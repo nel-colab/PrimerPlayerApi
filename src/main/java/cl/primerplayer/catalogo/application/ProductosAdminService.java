@@ -48,8 +48,8 @@ class ProductosAdminService implements AdministrarProductosUseCase, ConsultarPro
 
     @Override
     @Transactional
-    public ProductoAdmin crear(DatosProducto datos, Actor actor) {
-        referencias.validar(datos);
+    public ProductoAdmin crear(DatosProducto entrada, Actor actor) {
+        DatosProducto datos = referencias.validar(entrada);
         var ahora = clock.instant();
         boolean requiereAprobacion = !actor.esAdmin();
         Producto nuevo = productos.guardarNuevo(
@@ -63,12 +63,12 @@ class ProductosAdminService implements AdministrarProductosUseCase, ConsultarPro
 
     @Override
     @Transactional
-    public ResultadoCambio actualizar(long id, int versionEsperada, DatosProducto datos, Actor actor) {
+    public ResultadoCambio actualizar(long id, int versionEsperada, DatosProducto entrada, Actor actor) {
         Producto actual = activo(id);
         if (actual.version() != versionEsperada) {
             throw new ConflictoVersionException();
         }
-        referencias.validar(datos);
+        DatosProducto datos = referencias.validar(entrada);
         var ahora = clock.instant();
 
         if (actor.esAdmin()) {

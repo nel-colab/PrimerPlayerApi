@@ -18,6 +18,22 @@ public interface ConsultarCategoriasUseCase {
      */
     List<CategoriaEnUso> menu();
 
+    /** Tipos de producto por categoría (en su orden): para el formulario de productos y los nombres en la tienda. */
+    List<TipoProducto> tipos();
+
+    /** Nombres de editoriales en orden alfabético (marca de los juegos de mesa). */
+    List<String> editoriales();
+
+    /**
+     * @param categoria  slug de la categoría
+     * @param valor      lo que guarda el producto en {@code tipo} (y usa el filtro {@code ?tipo=})
+     * @param nombre     lo que se muestra
+     * @param franquicia {@code null} = toda la categoría
+     * @param editorial  {@code null} = toda la categoría
+     */
+    record TipoProducto(String categoria, String valor, String nombre, String franquicia, String editorial,
+                        int orden) {}
+
     record NodoCategoria(String slug, String titulo, boolean hoja, List<NodoCategoria> hijos) {}
 
     /** Valor de una subdivisión con la cantidad de productos con stock que lo usan. */
