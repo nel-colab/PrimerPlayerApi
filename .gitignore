@@ -35,3 +35,6 @@ build/
 .env
 .env.staging
 .claude/settings.local.json
+
+# Traslados entre servidores (scripts/trasladar.sh): llevan la base completa, nunca van a git
+traslados/
