@@ -53,8 +53,16 @@ public interface VentaWebRepositorio {
                        UUID idempotencyKey, String hash, Instant expiraEn, Instant pagadoEn, Instant creadoEn,
                        List<ItemNuevo> items) {}
 
-    /** @param tipo {@code product} o {@code event} */
-    record ItemNuevo(String tipo, long itemId, String nombre, int cantidad, long precioUnitario, Long varianteId) {
+    /**
+     * @param tipo   {@code product}, {@code event} o {@code rental} (entonces {@code itemId} es la consola)
+     * @param inicio inicio de la hora de arriendo ({@code null} en productos y eventos)
+     */
+    record ItemNuevo(String tipo, long itemId, String nombre, int cantidad, long precioUnitario, Long varianteId,
+                     Instant inicio) {
+
+        public ItemNuevo(String tipo, long itemId, String nombre, int cantidad, long precioUnitario, Long varianteId) {
+            this(tipo, itemId, nombre, cantidad, precioUnitario, varianteId, null);
+        }
 
         public ItemNuevo(String tipo, long itemId, String nombre, int cantidad, long precioUnitario) {
             this(tipo, itemId, nombre, cantidad, precioUnitario, null);

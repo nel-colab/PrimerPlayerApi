@@ -54,12 +54,13 @@ class ReembolsoJdbcAdapter implements ReembolsoRepositorio {
     @Override
     public List<ItemVenta> itemsDe(long pedidoId) {
         return jdbc.query("""
-                SELECT id, tipo, coalesce(producto_id, evento_id) AS item_id, nombre, cantidad, cantidad_reembolsada, variante_id,
-                       precio_unitario
+                SELECT id, tipo, CASE WHEN tipo = 'rental' THEN id ELSE coalesce(producto_id, evento_id) END AS item_id,
+                       nombre, cantidad, cantidad_reembolsada, variante_id, precio_unitario, consola_id, reserva_inicio
                 FROM pedido_item WHERE pedido_id = ? ORDER BY id
                 """, (rs, n) -> new ItemVenta(rs.getLong("id"), rs.getString("tipo"), rs.getLong("item_id"),
                         rs.getString("nombre"), rs.getInt("cantidad"), rs.getInt("cantidad_reembolsada"),
-                        rs.getLong("precio_unitario"), rs.getObject("variante_id", Long.class)), pedidoId);
+                        rs.getLong("precio_unitario"), rs.getObject("variante_id", Long.class),
+                        rs.getObject("consola_id", Long.class), instante(rs, "reserva_inicio")), pedidoId);
     }
 
     @Override
@@ -142,7 +143,7 @@ class ReembolsoJdbcAdapter implements ReembolsoRepositorio {
         }
         Map<Long, List<ItemReembolsado>> items = new LinkedHashMap<>();
         jdbc.query("""
-                SELECT ri.reembolso_id, i.tipo, coalesce(i.producto_id, i.evento_id) AS item_id, i.nombre, ri.cantidad,
+                SELECT ri.reembolso_id, i.tipo, CASE WHEN i.tipo = 'rental' THEN i.id ELSE coalesce(i.producto_id, i.evento_id) END AS item_id, i.nombre, ri.cantidad,
                        i.precio_unitario, ri.monto, ri.estado
                 FROM reembolso_item ri JOIN pedido_item i ON i.id = ri.pedido_item_id
                 WHERE ri.reembolso_id = ANY (?) ORDER BY ri.id
@@ -171,6 +172,11 @@ class ReembolsoJdbcAdapter implements ReembolsoRepositorio {
             return new ReembolsoVista(id, codigo, codigoVenta, tipo, motivo, montoItems, montoCambio, montoReembolsado,
                     medio, referencia, notaCreditoCodigo, ventaCambioId, codigoCambio, totalCambio, usuarioId, null, creadoEn, items);
         }
+    }
+
+    private static Instant instante(ResultSet rs, String columna) throws SQLException {
+        OffsetDateTime o = rs.getObject(columna, OffsetDateTime.class);
+        return o == null ? null : o.toInstant();
     }
 
     private static OffsetDateTime utc(Instant i) {

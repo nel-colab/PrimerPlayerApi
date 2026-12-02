@@ -48,9 +48,23 @@ public interface ReembolsoRepositorio {
 
     record ReembolsoIdempotente(long id, String codigo, String hash) {}
 
-    /** @param varianteId variante vendida ({@code null} en eventos) */
+    /**
+     * @param itemId     producto o evento; en un arriendo, la línea del pedido
+     * @param varianteId variante vendida ({@code null} en eventos y arriendos)
+     * @param consolaId  consola arrendada ({@code null} si no es un arriendo)
+     * @param inicio     inicio de la hora arrendada ({@code null} si no es un arriendo)
+     */
     record ItemVenta(long pedidoItemId, String tipo, long itemId, String nombre, int cantidad, int reembolsada,
-                     long precioUnitario, Long varianteId) {
+                     long precioUnitario, Long varianteId, Long consolaId, java.time.Instant inicio) {
+
+        public ItemVenta(long pedidoItemId, String tipo, long itemId, String nombre, int cantidad, int reembolsada,
+                         long precioUnitario, Long varianteId) {
+            this(pedidoItemId, tipo, itemId, nombre, cantidad, reembolsada, precioUnitario, varianteId, null, null);
+        }
+
+        public boolean esArriendo() {
+            return "rental".equals(tipo);
+        }
 
         public int disponible() {
             return cantidad - reembolsada;

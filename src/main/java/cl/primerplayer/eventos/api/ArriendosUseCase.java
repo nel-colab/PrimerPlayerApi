@@ -9,7 +9,8 @@ import cl.primerplayer.shared.api.UsuarioActual;
 
 /**
  * Arriendo de consolas por 30 min o 1 h, partiendo en cualquier minuto. La tienda abre de martes a domingo; cada
- * consola tiene su horario.
+ * consola tiene su horario. La hora se cobra antes de quedar reservada: en la web va al carrito y en el mostrador a la
+ * venta ({@link ArriendosOperaciones}).
  * Una consola que crea o edita un VENDEDOR queda PENDIENTE hasta que un ADMIN la aprueba.
  */
 public interface ArriendosUseCase {
@@ -28,11 +29,7 @@ public interface ArriendosUseCase {
 
     // ---------- cliente ----------
 
-    ReservaVista reservar(long clienteId, NuevaReserva n);
-
     List<ReservaVista> deCliente(long clienteId);
-
-    ReservaVista cancelarPropia(long clienteId, long reservaId);
 
     // ---------- tienda ----------
 
@@ -51,9 +48,11 @@ public interface ArriendosUseCase {
     /** Reservas vigentes del día y bloqueos, para la vista del personal. */
     Dia dia(LocalDate dia);
 
-    /** Reserva tomada en el mostrador (sin cuenta de cliente). */
-    ReservaVista reservarEnMostrador(NuevaReservaMostrador n, long vendedorId);
-
+    /**
+     * Cancela una reserva sin cobro (anterior al pago obligatorio) y libera el horario.
+     *
+     * @throws ArriendoExceptions.ReservaPagada si se pagó: se devuelve con un reembolso de su venta o pedido
+     */
     ReservaVista cancelar(long reservaId, long usuarioId);
 
     BloqueoVista bloquear(NuevoBloqueo n, long usuarioId);
@@ -64,7 +63,8 @@ public interface ArriendosUseCase {
 
     enum Aprobacion { PENDIENTE, APROBADO, RECHAZADO }
 
-    enum EstadoReserva { RESERVADA, CANCELADA }
+    /** {@code PENDIENTE_PAGO}: en un pedido web que aún no se paga (ya ocupa el horario). */
+    enum EstadoReserva { PENDIENTE_PAGO, RESERVADA, CANCELADA }
 
     record DatosConsola(String nombre, String descripcion, long precioMediaHora, long precioHora,
                         LocalTime horaDesde, LocalTime horaHasta, boolean activa) {}
@@ -73,12 +73,9 @@ public interface ArriendosUseCase {
                         LocalTime horaDesde, LocalTime horaHasta, boolean activa, Aprobacion aprobacion,
                         String motivoRechazo) {}
 
-    record NuevaReserva(long consolaId, Instant inicio, int minutos) {}
-
-    record NuevaReservaMostrador(long consolaId, Instant inicio, int minutos, String nombre, String telefono) {}
-
+    /** @param pedidoId pedido o venta que la pagó; {@code null} en las reservas anteriores al cobro */
     record ReservaVista(long id, long consolaId, String consola, Long clienteId, String nombre, String telefono,
-                        Instant inicio, Instant fin, long precio, EstadoReserva estado) {}
+                        Instant inicio, Instant fin, long precio, EstadoReserva estado, Long pedidoId) {}
 
     record NuevoBloqueo(Long consolaId, Instant inicio, Instant fin, String motivo) {}
 

@@ -125,10 +125,20 @@ class PedidoPersistenceAdapter implements PedidoRepositorio {
         return new Pedido(e.getId(), e.getCodigo(), e.getClienteId(), e.getVendedorId(), CanalPedido.de(e.getCanal()),
                 EstadoPedido.valueOf(e.getEstado()), e.getTotal(), e.getCreadoEn(), e.getPagadoEn(),
                 e.getActualizadoEn(),
-                filas.stream().map(i -> new Pedido.Item(i.getTipo(),
-                        "product".equals(i.getTipo()) ? i.getProductoId() : i.getEventoId(),
-                        i.getNombre(), i.getCantidad(), i.getPrecioUnitario(), i.getSubtotal(), i.getVarianteId()))
-                        .toList());
+                filas.stream().map(i -> new Pedido.Item(i.getTipo(), itemId(i), i.getNombre(), i.getCantidad(),
+                        i.getPrecioUnitario(), i.getSubtotal(), i.getVarianteId())).toList());
+    }
+
+    /**
+     * Producto o evento vendido; en un arriendo, la propia línea del pedido (dos horas de la misma consola son ítems
+     * distintos al reembolsar).
+     */
+    private static long itemId(PedidoItemEntity i) {
+        return switch (i.getTipo()) {
+            case "product" -> i.getProductoId();
+            case "event" -> i.getEventoId();
+            default -> i.getId();
+        };
     }
 }
 

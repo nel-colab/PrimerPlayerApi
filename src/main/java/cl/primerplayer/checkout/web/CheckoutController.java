@@ -75,7 +75,12 @@ class CheckoutController {
     }
 
     private static List<LineaCarrito> lineas(CarritoRequest req) {
-        return req.lineas().stream().map(l -> new LineaCarrito(l.type(), l.itemId(), l.quantity(), l.varianteId())).toList();
+        return req.lineas().stream().map(l -> new LineaCarrito(l.type(), l.itemId(), l.quantity(), l.varianteId(),
+                inicio(l.inicio()), l.minutos(), null, null)).toList();
+    }
+
+    private static java.time.Instant inicio(String valor) {
+        return valor == null || valor.isBlank() ? null : FechasTienda.parse("inicio", valor);
     }
 
     private static UUID clave(String valor) {

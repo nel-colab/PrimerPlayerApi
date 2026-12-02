@@ -72,33 +72,14 @@ class ArriendosController {
 
     // ---------- cliente ----------
 
-    @PostMapping("/api/v1/me/arriendos")
-    @PreAuthorize("isAuthenticated()")
-    @SecurityRequirement(name = "bearer")
-    @Operation(summary = "Reservar una consola",
-            description = "minutos = 30 | 60; inicio en cualquier minuto exacto dentro del horario. "
-                    + "Errores: rental-slot-taken (409), validation (400).")
-    ResponseEntity<ReservaResponse> reservar(@Valid @RequestBody ReservaRequest req,
-                                             @AuthenticationPrincipal UsuarioActual usuario) {
-        var r = arriendos.reservar(usuario.id(), new ArriendosUseCase.NuevaReserva(req.consolaId(),
-                FechasTienda.parse("inicio", req.inicio()), req.minutos()));
-        return ResponseEntity.created(URI.create("/api/v1/me/arriendos")).body(ReservaResponse.de(r));
-    }
-
     @GetMapping("/api/v1/me/arriendos")
     @PreAuthorize("isAuthenticated()")
     @SecurityRequirement(name = "bearer")
-    @Operation(summary = "Mis arriendos")
+    @Operation(summary = "Mis arriendos",
+            description = "Se reservan pagándolos: línea type = rental del carrito (checkout). PENDIENTE_PAGO mientras "
+                    + "se paga en Webpay; una pagada se devuelve con un reembolso en la tienda.")
     List<ReservaResponse> mias(@AuthenticationPrincipal UsuarioActual usuario) {
         return arriendos.deCliente(usuario.id()).stream().map(ReservaResponse::de).toList();
-    }
-
-    @PostMapping("/api/v1/me/arriendos/{id}/cancelacion")
-    @PreAuthorize("isAuthenticated()")
-    @SecurityRequirement(name = "bearer")
-    @Operation(summary = "Cancelar mi reserva (antes de que empiece)", description = "Ajena: 404. rental-not-cancellable (409).")
-    ReservaResponse cancelarPropia(@PathVariable long id, @AuthenticationPrincipal UsuarioActual usuario) {
-        return ReservaResponse.de(arriendos.cancelarPropia(usuario.id(), id));
     }
 
     // ---------- tienda ----------
@@ -181,21 +162,12 @@ class ArriendosController {
                         FechasTienda.enZona(e.inicio()), FechasTienda.enZona(e.fin()), e.publicado())).toList());
     }
 
-    @PostMapping("/api/v1/admin/arriendos")
-    @PreAuthorize("hasAnyRole('VENDEDOR','ADMIN')")
-    @SecurityRequirement(name = "bearer")
-    @Operation(summary = "Reserva en el mostrador", description = "rental-slot-taken (409).")
-    ResponseEntity<ReservaResponse> reservarEnMostrador(@Valid @RequestBody ReservaMostradorRequest req,
-                                                        @AuthenticationPrincipal UsuarioActual usuario) {
-        var r = arriendos.reservarEnMostrador(new ArriendosUseCase.NuevaReservaMostrador(req.consolaId(),
-                FechasTienda.parse("inicio", req.inicio()), req.minutos(), req.nombre(), req.telefono()), usuario.id());
-        return ResponseEntity.created(URI.create("/api/v1/admin/arriendos/" + r.id())).body(ReservaResponse.de(r));
-    }
-
     @PostMapping("/api/v1/admin/arriendos/{id}/cancelacion")
     @PreAuthorize("hasAnyRole('VENDEDOR','ADMIN')")
     @SecurityRequirement(name = "bearer")
-    @Operation(summary = "Cancelar una reserva (libera el horario)", description = "rental-not-cancellable (409).")
+    @Operation(summary = "Cancelar una reserva sin cobro (libera el horario)",
+            description = "Las del mostrador se cobran como una línea type = rental de la venta (POS). Una pagada se "
+                    + "devuelve con un reembolso: rental-paid (409). rental-not-cancellable (409).")
     ReservaResponse cancelar(@PathVariable long id, @AuthenticationPrincipal UsuarioActual usuario) {
         return ReservaResponse.de(arriendos.cancelar(id, usuario.id()));
     }
@@ -270,17 +242,15 @@ class ArriendosController {
 
     record DisponibilidadResponse(LocalDate fecha, boolean abierto, List<ConsolaDelDiaResponse> consolas) {}
 
-    record ReservaRequest(@NotNull Long consolaId, @NotBlank String inicio, int minutos) {}
-
-    record ReservaMostradorRequest(@NotNull Long consolaId, @NotBlank String inicio, int minutos,
-                                   @NotBlank @Size(max = 80) String nombre, @Size(max = 20) String telefono) {}
-
+    /** @param pagada se cobró en un pedido web o en una venta de mostrador */
     record ReservaResponse(long id, long consolaId, String consola, String nombre, String telefono,
-                           OffsetDateTime inicio, OffsetDateTime fin, int minutos, long precio, String estado) {
+                           OffsetDateTime inicio, OffsetDateTime fin, int minutos, long precio, String estado,
+                           boolean pagada) {
         static ReservaResponse de(ReservaVista r) {
             return new ReservaResponse(r.id(), r.consolaId(), r.consola(), r.nombre(), r.telefono(),
                     FechasTienda.enZona(r.inicio()), FechasTienda.enZona(r.fin()),
-                    (int) java.time.Duration.between(r.inicio(), r.fin()).toMinutes(), r.precio(), r.estado().name());
+                    (int) java.time.Duration.between(r.inicio(), r.fin()).toMinutes(), r.precio(), r.estado().name(),
+                    r.pedidoId() != null);
         }
     }
 

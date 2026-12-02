@@ -9,6 +9,7 @@ import cl.primerplayer.eventos.api.ArriendosUseCase.Aprobacion;
 import cl.primerplayer.eventos.api.ArriendosUseCase.BloqueoVista;
 import cl.primerplayer.eventos.api.ArriendosUseCase.ConsolaVista;
 import cl.primerplayer.eventos.api.ArriendosUseCase.DatosConsola;
+import cl.primerplayer.eventos.api.ArriendosUseCase.EstadoReserva;
 import cl.primerplayer.eventos.api.ArriendosUseCase.EventoAgendado;
 import cl.primerplayer.eventos.api.ArriendosUseCase.NuevoBloqueo;
 import cl.primerplayer.eventos.api.ArriendosUseCase.ReservaVista;
@@ -32,15 +33,25 @@ public interface ArriendosRepositorio {
 
     boolean existeNombre(String nombre, Long excluirId);
 
-    /** Reservas vigentes que se traslapan con {@code [desde, hasta)}; {@code consolaId} null = todas. */
+    /** Reservas vigentes (pendientes de pago o reservadas) que se traslapan con {@code [desde, hasta)}; {@code consolaId} null = todas. */
     List<ReservaVista> reservas(Instant desde, Instant hasta, Long consolaId);
 
     List<ReservaVista> deCliente(long clienteId);
 
     Optional<ReservaVista> reserva(long id);
 
+    /** @throws cl.primerplayer.eventos.api.ArriendoExceptions.HorarioOcupado si otra reserva tomó el horario */
     long guardarReserva(long consolaId, Long clienteId, String nombre, String telefono, Instant inicio, Instant fin,
-                        long precio, long creadoPor);
+                        long precio, long creadoPor, EstadoReserva estado, long pedidoId);
+
+    /** PENDIENTE_PAGO → RESERVADA en las reservas del pedido. */
+    void confirmarDePedido(long pedidoId);
+
+    /** Cancela las reservas vigentes del pedido. */
+    void cancelarDePedido(long pedidoId, Instant ahora);
+
+    /** Cancela la reserva RESERVADA del pedido con esa consola e inicio. @return false si no había una vigente */
+    boolean cancelarDePedido(long pedidoId, long consolaId, Instant inicio, Instant ahora);
 
     /** Solo si sigue RESERVADA. @return false si no lo estaba */
     boolean cancelarReserva(long id, long usuarioId, Instant ahora);

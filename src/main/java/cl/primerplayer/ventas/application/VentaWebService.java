@@ -18,6 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import cl.primerplayer.catalogo.api.ConsultarCatalogoPublicoUseCase;
 import cl.primerplayer.catalogo.api.ProductoPublico;
+import cl.primerplayer.eventos.api.ArriendosOperaciones;
+import cl.primerplayer.eventos.api.ArriendosOperaciones.Cotizacion;
+import cl.primerplayer.eventos.api.ArriendosOperaciones.LineaArriendo;
 import cl.primerplayer.eventos.api.ConsultarEventosUseCase;
 import cl.primerplayer.eventos.api.CuposOperaciones.LineaCupo;
 import cl.primerplayer.eventos.api.EventoVista;
@@ -51,6 +54,8 @@ import cl.primerplayer.ventas.application.port.out.VentaWebRepositorio.PedidoIde
 @Service
 class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
 
+    private static final Set<String> TIPOS = Set.of("product", "event", "rental");
+
     private static final Set<EstadoPedido> DESTINOS_SIN_PAGO =
             Set.of(EstadoPedido.RECHAZADO, EstadoPedido.ANULADO, EstadoPedido.EXPIRADO);
 
@@ -61,6 +66,7 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
     private final ConsultarCatalogoPublicoUseCase catalogo;
     private final ConsultarEventosUseCase eventos;
     private final InscripcionesOperaciones inscripciones;
+    private final ArriendosOperaciones arriendos;
     private final InventarioOperaciones inventario;
     private final ConsultarUsuarioUseCase usuarios;
     private final Clock clock;
@@ -71,8 +77,8 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
                     cl.primerplayer.ventas.application.port.out.ReembolsoRepositorio reembolsos,
                     ConsultarPedidosUseCase consultas,
                     ConsultarCatalogoPublicoUseCase catalogo, ConsultarEventosUseCase eventos,
-                    InscripcionesOperaciones inscripciones, InventarioOperaciones inventario,
-                    ConsultarUsuarioUseCase usuarios, Clock clock,
+                    InscripcionesOperaciones inscripciones, ArriendosOperaciones arriendos,
+                    InventarioOperaciones inventario, ConsultarUsuarioUseCase usuarios, Clock clock,
                     org.springframework.context.ApplicationEventPublisher eventosPublicados,
                     @Value("${pp.checkout.reserva-minutos:15}") long reservaMinutos) {
         this.eventosPublicados = eventosPublicados;
@@ -83,6 +89,7 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
         this.catalogo = catalogo;
         this.eventos = eventos;
         this.inscripciones = inscripciones;
+        this.arriendos = arriendos;
         this.inventario = inventario;
         this.usuarios = usuarios;
         this.clock = clock;
@@ -95,7 +102,7 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
     @Transactional(readOnly = true)
     public ValidacionCarrito validar(List<LineaCarrito> lineas) {
         validarForma(lineas);
-        return evaluar(null, lineas, clock.instant());   // sin límite por cliente (cliente anónimo)
+        return evaluar(null, lineas, clock.instant(), true);   // sin límite por cliente (cliente anónimo)
     }
 
     @Override
@@ -115,20 +122,19 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
         }
 
         Instant ahora = clock.instant();
-        ValidacionCarrito v = evaluar(null, lineas, ahora);
+        ValidacionCarrito v = evaluar(null, lineas, ahora, true);
         if (!v.valido()) {
             throw invalido(v.errores());
         }
         String codigo = pedidos.siguienteCodigo(ahora.atZone(FechasTienda.ZONA).getYear());
-        // Los productos se llevan en el momento; si solo hay cupos de eventos, la venta queda pagada.
+        // Los productos se llevan en el momento; si solo hay cupos de eventos u horas de arriendo, queda pagada.
         EstadoPedido estado = lineas.stream().anyMatch(LineaCarrito::esProducto) ? EstadoPedido.ENTREGADO : EstadoPedido.PAGADO;
-        List<ItemNuevo> items = v.lineas().stream()
-                .map(l -> new ItemNuevo(l.tipo(), l.itemId(), l.nombre(), l.cantidad(), l.precioUnitario(),
-                        l.varianteId())).toList();
         long pedidoId = pedidos.insertar(new NuevoPedido(codigo, mostrador, vendedorId, "tienda", estado, v.total(),
-                idempotencyKey, hashCuerpo, null, ahora, ahora, items));
+                idempotencyKey, hashCuerpo, null, ahora, ahora, items(v, lineas)));
 
         descontarYReservar(mostrador, pedidoId, codigo, lineas, TipoMovimiento.VENTA_MOSTRADOR);
+        // La hora queda a nombre de quien juega (la venta es del cliente "mostrador") y ya pagada.
+        reservarArriendos(pedidoId, null, vendedorId, lineas, true);
         inscripciones.confirmar(pedidoId);
         return new PedidoCreado(pedidoId, codigo, estado, v.total(), null, false);
     }
@@ -156,13 +162,14 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
                     TipoMovimiento.ANULACION, p.codigo());
         }
         inscripciones.liberar(p.id(), false);
+        arriendos.liberar(p.id());
         return consultas.porCodigo(p.codigo());
     }
 
     /** Descuento atómico de stock y cupos; los errores se traducen al índice de línea del carrito. */
     private void descontarYReservar(long clienteId, long pedidoId, String codigo, List<LineaCarrito> lineas,
                                     TipoMovimiento tipo) {
-        List<Integer> idxProductos = indices(lineas, true);
+        List<Integer> idxProductos = indices(lineas, "product");
         if (!idxProductos.isEmpty()) {
             try {
                 inventario.descontar(idxProductos.stream().map(i -> new LineaStock(lineas.get(i).itemId(), lineas.get(i).varianteId(),
@@ -171,7 +178,7 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
                 throw reindexar(e, idxProductos);
             }
         }
-        List<Integer> idxEventos = indices(lineas, false);
+        List<Integer> idxEventos = indices(lineas, "event");
         if (!idxEventos.isEmpty()) {
             try {
                 inscripciones.inscribir(clienteId, pedidoId, idxEventos.stream().map(i -> new LineaCupo(
@@ -182,13 +189,49 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
         }
     }
 
+    /**
+     * Reserva las horas de arriendo del pedido: en la web a nombre del cliente y pendientes del pago; en el mostrador,
+     * a nombre de quien juega y ya pagadas.
+     */
+    private void reservarArriendos(long pedidoId, Long clienteId, long creadoPor, List<LineaCarrito> lineas,
+                                   boolean pagadas) {
+        List<Integer> idx = indices(lineas, "rental");
+        if (idx.isEmpty()) {
+            return;
+        }
+        var cliente = clienteId == null ? null : usuarios.buscarActivo(clienteId).orElse(null);
+        List<LineaArriendo> aReservar = idx.stream().map(lineas::get).map(l -> cliente == null
+                ? new LineaArriendo(l.itemId(), l.inicio(), l.minutos(), texto(l.nombre()), texto(l.telefono()))
+                : new LineaArriendo(l.itemId(), l.inicio(), l.minutos(), cliente.nombre(), cliente.telefono())).toList();
+        try {
+            arriendos.reservar(pedidoId, clienteId, creadoPor, aReservar, pagadas);
+        } catch (ExcepcionNegocio e) {
+            throw reindexar(e, idx);
+        }
+    }
+
+    /** Ítems del pedido: lo validado más, en los arriendos, el inicio de la hora (para poder devolverla). */
+    private static List<ItemNuevo> items(ValidacionCarrito v, List<LineaCarrito> lineas) {
+        List<ItemNuevo> items = new ArrayList<>();
+        for (int i = 0; i < v.lineas().size(); i++) {
+            LineaValidada l = v.lineas().get(i);
+            items.add(new ItemNuevo(l.tipo(), l.itemId(), l.nombre(), l.cantidad(), l.precioUnitario(), l.varianteId(),
+                    lineas.get(i).esArriendo() ? lineas.get(i).inicio() : null));
+        }
+        return items;
+    }
+
+    private static String texto(String s) {
+        return s == null || s.isBlank() ? null : s.strip();
+    }
+
     // ---------- validación (sin reservar) ----------
 
     @Override
     @Transactional(readOnly = true)
     public ValidacionCarrito validar(Long clienteId, List<LineaCarrito> lineas) {
         validarForma(lineas);
-        return evaluar(clienteId, lineas, clock.instant());
+        return evaluar(clienteId, lineas, clock.instant(), false);
     }
 
     // ---------- checkout ----------
@@ -215,22 +258,21 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
         }
 
         Instant ahora = clock.instant();
-        ValidacionCarrito v = evaluar(clienteId, lineas, ahora);
+        ValidacionCarrito v = evaluar(clienteId, lineas, ahora, false);
         if (!v.valido()) {
             throw invalido(v.errores());
         }
 
         String codigo = pedidos.siguienteCodigo(ahora.atZone(FechasTienda.ZONA).getYear());
         Instant expiraEn = ahora.plus(reserva);
-        List<ItemNuevo> items = v.lineas().stream()
-                .map(l -> new ItemNuevo(l.tipo(), l.itemId(), l.nombre(), l.cantidad(), l.precioUnitario(),
-                        l.varianteId())).toList();
         long pedidoId = pedidos.insertar(new NuevoPedido(codigo, clienteId, null, "web", EstadoPedido.PENDIENTE_PAGO,
-                v.total(), idempotencyKey, hashCuerpo, expiraEn, null, ahora, items));
+                v.total(), idempotencyKey, hashCuerpo, expiraEn, null, ahora, items(v, lineas)));
 
         // Descuento atómico (UPDATE ... WHERE stock >= q). La validación previa da buenos mensajes,
         // pero la verdad la tiene este UPDATE: si otro cliente se llevó la última unidad, falla aquí y se deshace todo.
         descontarYReservar(clienteId, pedidoId, codigo, lineas, TipoMovimiento.VENTA_WEB);
+        // Las horas de arriendo quedan apartadas (PENDIENTE_PAGO) mientras el cliente paga.
+        reservarArriendos(pedidoId, clienteId, clienteId, lineas, false);
 
         if (v.total() == 0) {   // solo eventos gratuitos: se confirma sin pasar por Webpay
             pedidos.marcarPagado(pedidoId, ahora);
@@ -248,6 +290,7 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
             return false;
         }
         inscripciones.confirmar(pedidoId);
+        arriendos.confirmar(pedidoId);
         var resumen = pedidosLectura.porId(pedidoId);
         resumen.ifPresent(p -> eventosPublicados.publishEvent(
                 new cl.primerplayer.ventas.events.PedidoConfirmado(p.id(), p.codigo(), p.clienteId(), p.total())));
@@ -271,6 +314,7 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
                     vencido ? TipoMovimiento.RESERVA_EXPIRADA : TipoMovimiento.ANULACION, pedidos.codigoDe(pedidoId));
         }
         inscripciones.liberar(pedidoId, vencido);
+        arriendos.liberar(pedidoId);
         return true;
     }
 
@@ -291,17 +335,21 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
         }
         Set<String> vistos = new HashSet<>();
         for (LineaCarrito l : lineas) {
-            if (!"product".equals(l.tipo()) && !"event".equals(l.tipo())) {
-                throw new ValidacionException("lineas", "type debe ser product o event.");
+            if (!TIPOS.contains(l.tipo())) {
+                throw new ValidacionException("lineas", "type debe ser product, event o rental.");
             }
-            if (!vistos.add(l.tipo() + ":" + l.itemId() + ":" + l.varianteId())) {
+            if (l.esArriendo() && (l.inicio() == null || l.minutos() == null)) {
+                throw new ValidacionException("lineas", "Un arriendo lleva inicio y minutos.");
+            }
+            String clave = l.tipo() + ":" + l.itemId() + ":" + (l.esArriendo() ? l.inicio() : l.varianteId());
+            if (!vistos.add(clave)) {
                 throw new ValidacionException("lineas", "Hay ítems repetidos: agrúpalos en una sola línea.");
             }
         }
     }
 
     /** Evalúa cada línea con precios y disponibilidad actuales; los problemas se acumulan en {@code errores}. */
-    private ValidacionCarrito evaluar(Long clienteId, List<LineaCarrito> lineas, Instant ahora) {
+    private ValidacionCarrito evaluar(Long clienteId, List<LineaCarrito> lineas, Instant ahora, boolean mostrador) {
         Map<Long, ProductoPublico> productos = catalogo.visibles(
                 lineas.stream().filter(LineaCarrito::esProducto).map(LineaCarrito::itemId).toList());
         List<LineaValidada> validadas = new ArrayList<>();
@@ -325,7 +373,18 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
             Long varianteId = null;
             int pedidoAcumulado = l.cantidad();
 
-            if (l.esProducto()) {
+            if (l.esArriendo()) {
+                // Una hora es una sola unidad; en el mostrador va a nombre de quien juega.
+                Cotizacion c = arriendos.cotizar(l.itemId(), l.inicio(), l.minutos());
+                nombre = c.nombre();
+                precio = c.precio();
+                error = c.error();
+                if (error == null && l.cantidad() != 1 && cantidadOk) {
+                    error = "invalid-quantity";
+                } else if (error == null && mostrador && texto(l.nombre()) == null) {
+                    error = "rental-name-required";
+                }
+            } else if (l.esProducto()) {
                 ProductoPublico p = productos.get(l.itemId());
                 if (p == null) {
                     error = "item-unavailable";
@@ -403,10 +462,10 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
         }
     }
 
-    private static List<Integer> indices(List<LineaCarrito> lineas, boolean productos) {
+    private static List<Integer> indices(List<LineaCarrito> lineas, String tipo) {
         List<Integer> r = new ArrayList<>();
         for (int i = 0; i < lineas.size(); i++) {
-            if (lineas.get(i).esProducto() == productos) {
+            if (tipo.equals(lineas.get(i).tipo())) {
                 r.add(i);
             }
         }
@@ -437,6 +496,9 @@ class VentaWebService implements VentaWebUseCase, VentaMostradorUseCase {
             case "event-full" -> "No quedan cupos suficientes en algún evento.";
             case "event-past" -> "Algún evento del carrito ya ocurrió.";
             case "purchase-limit" -> "Superas el límite de compra por cliente en algún ítem.";
+            case "rental-slot-taken" -> "Alguna hora de arriendo ya fue tomada: elige otra.";
+            case "rental-invalid" -> "Alguna hora de arriendo ya no se puede reservar (pasó o está fuera del horario).";
+            case "rental-name-required" -> "Indica el nombre de quien juega en cada arriendo.";
             case "variant-required" -> "Elige el color, modelo o variante de cada producto.";
             default -> "El carrito tiene problemas.";
         };

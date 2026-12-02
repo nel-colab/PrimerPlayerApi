@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import cl.primerplayer.eventos.api.ArriendosOperaciones;
 import cl.primerplayer.eventos.api.CuposInsuficientesException;
 import cl.primerplayer.eventos.api.InscripcionesOperaciones;
 import cl.primerplayer.identidad.api.ConsultarUsuarioUseCase;
@@ -56,6 +57,7 @@ class ReembolsosService implements ReembolsosUseCase {
     private final ConsultarPedidosUseCase consultas;
     private final InventarioOperaciones inventario;
     private final InscripcionesOperaciones inscripciones;
+    private final ArriendosOperaciones arriendos;
     private final VentaMostradorUseCase ventaMostrador;
     private final ConsultarUsuarioUseCase usuarios;
     private final ApplicationEventPublisher eventos;
@@ -65,7 +67,7 @@ class ReembolsosService implements ReembolsosUseCase {
 
     ReembolsosService(ReembolsoRepositorio reembolsos, PedidoRepositorio pedidos, ConsultarPedidosUseCase consultas,
                       InventarioOperaciones inventario, InscripcionesOperaciones inscripciones,
-                      VentaMostradorUseCase ventaMostrador,
+                      ArriendosOperaciones arriendos, VentaMostradorUseCase ventaMostrador,
                       ConsultarUsuarioUseCase usuarios, ApplicationEventPublisher eventos, JsonMapper json, Clock clock,
                       @Value("${pp.reembolsos.plazo-dias:30}") int plazoDias) {
         this.reembolsos = reembolsos;
@@ -73,6 +75,7 @@ class ReembolsosService implements ReembolsosUseCase {
         this.consultas = consultas;
         this.inventario = inventario;
         this.inscripciones = inscripciones;
+        this.arriendos = arriendos;
         this.ventaMostrador = ventaMostrador;
         this.usuarios = usuarios;
         this.eventos = eventos;
@@ -165,6 +168,9 @@ class ReembolsosService implements ReembolsosUseCase {
                 if (!l.danado()) {
                     aReponer.add(new LineaStock(item.itemId(), item.varianteId(), l.cantidad()));
                 }
+            } else if (item.esArriendo()) {
+                // La hora devuelta queda libre (si ya empezó o se canceló, no se puede devolver).
+                arriendos.devolver(p.id(), item.consolaId(), item.inicio());
             } else {
                 devolverCupos(p.id(), n, l);
             }
@@ -220,8 +226,8 @@ class ReembolsosService implements ReembolsosUseCase {
         }
         Set<String> vistos = new HashSet<>();
         for (LineaReembolso l : c.lineas()) {
-            if (!"product".equals(l.tipo()) && !"event".equals(l.tipo())) {
-                throw new ValidacionException("items", "type debe ser product o event.");
+            if (!"product".equals(l.tipo()) && !"event".equals(l.tipo()) && !"rental".equals(l.tipo())) {
+                throw new ValidacionException("items", "type debe ser product, event o rental.");
             }
             if (l.cantidad() < 1) {
                 throw new ValidacionException("items", "Las cantidades deben ser 1 o más.");

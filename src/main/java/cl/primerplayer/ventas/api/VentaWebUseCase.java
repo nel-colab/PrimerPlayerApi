@@ -48,16 +48,38 @@ public interface VentaWebUseCase {
     /** Pedidos PENDIENTE_PAGO cuya reserva ya venció, los más antiguos primero. */
     List<Long> vencidos(int limite);
 
-    /** @param tipo {@code product} o {@code event} */
-    /** @param varianteId variante elegida (color, modelo…); {@code null} si el producto no tiene variedad */
-    record LineaCarrito(String tipo, long itemId, int cantidad, Long varianteId) {
+    /**
+     * @param tipo       {@code product}, {@code event} o {@code rental} (hora de arriendo: {@code itemId} es la
+     *                   consola y la cantidad es 1)
+     * @param varianteId variante elegida (color, modelo…); {@code null} si el producto no tiene variedad
+     * @param inicio     inicio de la hora de arriendo
+     * @param minutos    30 o 60 (arriendo)
+     * @param nombre     quien juega (arriendo en el mostrador; en la web es el cliente)
+     * @param telefono   opcional (arriendo en el mostrador)
+     */
+    record LineaCarrito(String tipo, long itemId, int cantidad, Long varianteId, Instant inicio, Integer minutos,
+                        String nombre, String telefono) {
+
+        public LineaCarrito(String tipo, long itemId, int cantidad, Long varianteId) {
+            this(tipo, itemId, cantidad, varianteId, null, null, null, null);
+        }
 
         public LineaCarrito(String tipo, long itemId, int cantidad) {
             this(tipo, itemId, cantidad, null);
         }
 
+        /** Hora de arriendo de una consola. */
+        public static LineaCarrito arriendo(long consolaId, Instant inicio, int minutos, String nombre,
+                                            String telefono) {
+            return new LineaCarrito("rental", consolaId, 1, null, inicio, minutos, nombre, telefono);
+        }
+
         public boolean esProducto() {
             return "product".equals(tipo);
+        }
+
+        public boolean esArriendo() {
+            return "rental".equals(tipo);
         }
     }
 
