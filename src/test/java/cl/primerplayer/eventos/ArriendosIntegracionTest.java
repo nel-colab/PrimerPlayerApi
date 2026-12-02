@@ -2,6 +2,7 @@ package cl.primerplayer.eventos;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -189,12 +190,110 @@ class ArriendosIntegracionTest {
     }
 
     @Test
+    void reserva_parteEnCualquierMinuto_yLosHuecosLoReflejan() throws Exception {
+        long consola = consolaAprobada();
+        LocalDate dia = diaAbierto();
+
+        json(cliente, post(ME), reserva(consola, dia, "15:17", 60)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.inicio").value(startsWith(dia + "T15:17")))
+                .andExpect(jsonPath("$.minutos").value(60)).andExpect(jsonPath("$.precio").value(3500));
+        // Choca cualquier minuto que pise 15:17–16:17; justo al terminar, sí
+        json(otroCliente, post(ME), reserva(consola, dia, "16:16", 30)).andExpect(status().isConflict());
+        json(otroCliente, post(ME), reserva(consola, dia, "14:48", 30)).andExpect(status().isConflict());
+        json(otroCliente, post(ME), reserva(consola, dia, "14:47", 30)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.precio").value(2000));
+        json(otroCliente, post(ME), reserva(consola, dia, "16:17", 30)).andExpect(status().isCreated());
+        // Termina justo al cierre de la consola (20:00)
+        json(otroCliente, post(ME), reserva(consola, dia, "19:30", 30)).andExpect(status().isCreated());
+        // Un bloqueo de todas las consolas cuenta; el de otra consola, no
+        long otra = consolaAprobada();
+        json(vendedor, post(ADMIN + "/bloqueos"), """
+            {"inicio":"%sT18:00","fin":"%sT18:20","motivo":"Torneo"}""".formatted(dia, dia))
+                .andExpect(status().isCreated());
+        json(vendedor, post(ADMIN + "/bloqueos"), """
+            {"consolaId":%d,"inicio":"%sT17:00","fin":"%sT17:30","motivo":"Mantención"}""".formatted(otra, dia, dia))
+                .andExpect(status().isCreated());
+
+        String huecos = "$.consolas[?(@.consola.id == " + consola + ")].huecos";
+        mvc.perform(get("/api/v1/arriendos/disponibilidad?fecha=" + dia)).andExpect(status().isOk())
+                .andExpect(jsonPath(huecos + "[*].inicio").value(hasItem(startsWith(dia + "T14:00"))))
+                .andExpect(jsonPath(huecos + "[*].fin").value(hasItem(startsWith(dia + "T14:47"))))
+                .andExpect(jsonPath(huecos + "[*].inicio").value(hasItem(startsWith(dia + "T16:47"))))
+                .andExpect(jsonPath(huecos + "[*].fin").value(hasItem(startsWith(dia + "T18:00"))))
+                .andExpect(jsonPath(huecos + "[*].inicio").value(hasItem(startsWith(dia + "T18:20"))))
+                .andExpect(jsonPath(huecos + "[*].fin").value(hasItem(startsWith(dia + "T19:30"))))
+                .andExpect(jsonPath(huecos + "[*].fin").value(not(hasItem(startsWith(dia + "T17:00")))));
+    }
+
+    @Test
+    void disponibilidadDeHoy_losHuecosPartenDesdeElProximoMinuto() throws Exception {
+        LocalDate hoy = LocalDate.now(FechasTienda.ZONA);
+        long consola = id(json(admin, post(CONSOLAS), consola("Todo el día " + UUID.randomUUID().toString().substring(0, 6))
+                .replace("14:00", "00:00").replace("20:00", "23:30")).andExpect(status().isCreated()));
+        var r = mvc.perform(get("/api/v1/arriendos/disponibilidad?fecha=" + hoy)).andExpect(status().isOk());
+        if (!DayOfWeek.MONDAY.equals(hoy.getDayOfWeek())) {
+            // Ya abrió (00:00): el primer hueco no parte a las 00:00 sino después de ahora
+            r.andExpect(jsonPath("$.consolas[?(@.consola.id == " + consola + ")].huecos[0].inicio")
+                    .value(not(hasItem(startsWith(hoy + "T00:00")))));
+        }
+    }
+
+    @Test
+    void calendario_juntaReservasBloqueosYEventos_soloParaLaTienda() throws Exception {
+        long consola = consolaAprobada();
+        LocalDate dia = diaAbierto();
+        long r = id(json(cliente, post(ME), reserva(consola, dia, "14:05", 30)).andExpect(status().isCreated()));
+        long b = id(json(vendedor, post(ADMIN + "/bloqueos"),
+                "{\"consolaId\":%d,\"inicio\":\"%sT18:00\",\"fin\":\"%sT18:45\",\"motivo\":\"Mantención\"}"
+                        .formatted(consola, dia, dia)).andExpect(status().isCreated()));
+        String inicio = dia.atTime(16, 0).atZone(FechasTienda.ZONA).toOffsetDateTime().toString();
+        Long cumple = jdbc.queryForObject("""
+                INSERT INTO evento (titulo, tipo, fecha_hora, fecha_hora_fin, lugar, precio, publicado, descripcion)
+                VALUES ('Cumpleaños de Sofía', 'cumpleanos', ?::timestamptz, ?::timestamptz, 'Tienda', 0, false, 'x')
+                RETURNING id
+                """, Long.class, inicio, dia.atTime(17, 0).atZone(FechasTienda.ZONA).toOffsetDateTime().toString());
+        Long torneo = jdbc.queryForObject("""
+                INSERT INTO evento (titulo, tipo, fecha_hora, lugar, precio, cupos_totales, publicado, descripcion)
+                VALUES ('League Challenge', 'league-challenge', ?::timestamptz, 'Tienda', 5000, 16, true, 'x')
+                RETURNING id
+                """, Long.class, dia.atTime(19, 0).atZone(FechasTienda.ZONA).toOffsetDateTime().toString());
+
+        LocalDate desde = dia.minusDays(3);
+        String url = ADMIN + "/calendario?desde=" + desde + "&hasta=" + dia.plusDays(3);
+        como(vendedor, get(url)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.desde").value(desde.toString()))
+                .andExpect(jsonPath("$.cerrados.length()").value(1))
+                .andExpect(jsonPath("$.consolas[*].id").value(hasItem((int) consola)))
+                .andExpect(jsonPath("$.consolas[0].aprobacion").exists())
+                .andExpect(jsonPath("$.reservas[*].id").value(hasItem((int) r)))
+                .andExpect(jsonPath("$.reservas[?(@.id == " + r + ")].nombre").exists())
+                .andExpect(jsonPath("$.bloqueos[*].id").value(hasItem((int) b)))
+                .andExpect(jsonPath("$.eventos[?(@.id == " + cumple + ")].tipo").value(hasItem("cumpleanos")))
+                .andExpect(jsonPath("$.eventos[?(@.id == " + cumple + ")].publicado").value(hasItem(false)))
+                // Sin hora de término: ocupa la duración estimada (3 h)
+                .andExpect(jsonPath("$.eventos[?(@.id == " + torneo + ")].fin")
+                        .value(hasItem(startsWith(dia + "T22:00"))));
+        como(admin, get(ADMIN + "/calendario?desde=" + dia + "&hasta=" + dia)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.eventos[*].id").value(hasItem(torneo.intValue())));
+
+        como(vendedor, get(ADMIN + "/calendario?desde=" + dia + "&hasta=" + dia.minusDays(1)))
+                .andExpect(status().isBadRequest());
+        como(vendedor, get(ADMIN + "/calendario?desde=" + dia + "&hasta=" + dia.plusDays(31)))
+                .andExpect(status().isBadRequest());
+        como(vendedor, get(ADMIN + "/calendario?desde=" + dia + "&hasta=" + dia.plusDays(30))).andExpect(status().isOk());
+        como(vendedor, get(ADMIN + "/calendario?desde=ayer&hasta=" + dia)).andExpect(status().isBadRequest());
+        como(cliente, get(url)).andExpect(status().isForbidden());
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void reserva_validaDiaHorarioYDuracion() throws Exception {
         long consola = consolaAprobada();
         LocalDate dia = diaAbierto();
         json(cliente, post(ME), reserva(consola, lunes(), "15:00", 30)).andExpect(status().isBadRequest());
         json(cliente, post(ME), reserva(consola, dia, "15:00", 45)).andExpect(status().isBadRequest());
-        json(cliente, post(ME), reserva(consola, dia, "15:15", 30)).andExpect(status().isBadRequest());
+        json(cliente, post(ME), reserva(consola, dia, "15:15:30", 30)).andExpect(status().isBadRequest());
+        json(cliente, post(ME), reserva(consola, dia, "19:31", 30)).andExpect(status().isBadRequest());
         json(cliente, post(ME), reserva(consola, dia, "13:30", 30)).andExpect(status().isBadRequest());
         json(cliente, post(ME), reserva(consola, dia, "19:30", 60)).andExpect(status().isBadRequest());
         json(cliente, post(ME), reserva(consola, LocalDate.now(FechasTienda.ZONA).minusDays(1), "15:00", 30))

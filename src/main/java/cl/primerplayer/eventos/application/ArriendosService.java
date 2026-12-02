@@ -8,7 +8,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -40,6 +42,7 @@ class ArriendosService implements ArriendosUseCase {
 
     private final ArriendosRepositorio repo;
     private final Agenda agenda;
+    private final EventosProperties props;
     private final ConsultarUsuarioUseCase usuarios;
     private final Clock clock;
 
@@ -64,6 +67,9 @@ class ArriendosService implements ArriendosUseCase {
         List<Bloque> cumpleanos = cumpleanos(todoElDia);
         Instant ahora = clock.instant();
 
+        // Una reserva parte en un minuto exacto y estrictamente después de ahora.
+        Instant primerInicio = ahora.truncatedTo(ChronoUnit.MINUTES).plus(Duration.ofMinutes(1));
+
         List<ConsolaDelDia> consolas = repo.consolas(true).stream().map(c -> {
             List<Tramo> tramos = new ArrayList<>();
             for (Instant t : inicios(dia, c.horaDesde(), c.horaHasta())) {
@@ -71,7 +77,11 @@ class ArriendosService implements ArriendosUseCase {
                 boolean libre = t.isAfter(ahora) && libre(c.id(), b, reservas, bloqueos, cumpleanos);
                 tramos.add(new Tramo(t, libre));
             }
-            return new ConsolaDelDia(c, tramos);
+            Instant abre = dia.atTime(c.horaDesde()).atZone(FechasTienda.ZONA).toInstant();
+            Instant cierra = dia.atTime(c.horaHasta()).atZone(FechasTienda.ZONA).toInstant();
+            List<Hueco> huecos = huecos(abre.isAfter(primerInicio) ? abre : primerInicio, cierra,
+                    ocupados(c.id(), reservas, bloqueos, cumpleanos));
+            return new ConsolaDelDia(c, tramos, huecos);
         }).toList();
         return new Disponibilidad(dia, true, consolas);
     }
@@ -187,6 +197,20 @@ class ArriendosService implements ArriendosUseCase {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Calendario calendario(LocalDate desde, LocalDate hasta) {
+        if (hasta.isBefore(desde) || ChronoUnit.DAYS.between(desde, hasta) >= DIAS_CALENDARIO) {
+            throw new ValidacionException("hasta",
+                    "El rango va de 1 a " + DIAS_CALENDARIO + " días y 'hasta' no puede ser anterior a 'desde'.");
+        }
+        Instant i = desde.atStartOfDay(FechasTienda.ZONA).toInstant();
+        Instant f = hasta.plusDays(1).atStartOfDay(FechasTienda.ZONA).toInstant();
+        List<LocalDate> cerrados = desde.datesUntil(hasta.plusDays(1)).filter(d -> !abierto(d)).toList();
+        return new Calendario(desde, hasta, cerrados, repo.consolas(false), repo.reservas(i, f, null),
+                repo.bloqueos(i, f, null), repo.eventos(i, f, props.duracionEstimada()));
+    }
+
+    @Override
     @Transactional
     public ReservaVista reservarEnMostrador(NuevaReservaMostrador n, long vendedorId) {
         if (n.nombre() == null || n.nombre().isBlank()) {
@@ -258,11 +282,12 @@ class ArriendosService implements ArriendosUseCase {
         }
         LocalTime desde = local.toLocalTime();
         LocalTime hasta = bloque.fin().atZone(FechasTienda.ZONA).toLocalTime();
-        boolean enHorario = (desde.getMinute() % MEDIA_HORA == 0) && desde.getSecond() == 0 && desde.getNano() == 0
+        // Cualquier minuto exacto (sin segundos), siempre que la reserva completa quede dentro del horario.
+        boolean enHorario = desde.equals(desde.truncatedTo(ChronoUnit.MINUTES))
                 && !desde.isBefore(c.horaDesde()) && !hasta.isAfter(c.horaHasta()) && hasta.isAfter(desde);
         if (!enHorario) {
-            throw new ValidacionException("inicio", "Elige una media hora dentro del horario de la consola ("
-                    + c.horaDesde() + " a " + c.horaHasta() + ").");
+            throw new ValidacionException("inicio", "Elige un inicio (en minutos exactos) para que la reserva quede "
+                    + "dentro del horario de la consola (" + c.horaDesde() + " a " + c.horaHasta() + ").");
         }
         boolean libre = libre(consolaId, bloque, repo.reservas(bloque.inicio(), bloque.fin(), consolaId),
                 repo.bloqueos(bloque.inicio(), bloque.fin(), consolaId), cumpleanos(bloque));
@@ -294,6 +319,41 @@ class ArriendosService implements ArriendosUseCase {
             r.add(t.atZone(FechasTienda.ZONA).toInstant());
         }
         return r;
+    }
+
+    /** Lo que ocupa a esa consola: sus reservas, los bloqueos suyos o de todas, y los cumpleaños. */
+    private static List<Bloque> ocupados(long consolaId, List<ReservaVista> reservas, List<BloqueoVista> bloqueos,
+                                         List<Bloque> cumpleanos) {
+        List<Bloque> r = new ArrayList<>(cumpleanos);
+        reservas.stream().filter(x -> x.consolaId() == consolaId).forEach(x -> r.add(new Bloque(x.inicio(), x.fin())));
+        bloqueos.stream().filter(x -> x.consolaId() == null || x.consolaId() == consolaId)
+                .forEach(x -> r.add(new Bloque(x.inicio(), x.fin())));
+        return r;
+    }
+
+    /**
+     * Rangos libres de {@code [desde, hasta)} descontando {@code ocupados}; solo los de al menos 30 min, donde cabe
+     * la reserva más corta.
+     */
+    static List<Hueco> huecos(Instant desde, Instant hasta, List<Bloque> ocupados) {
+        List<Hueco> r = new ArrayList<>();
+        Instant cursor = desde;
+        for (Bloque b : ocupados.stream().sorted(Comparator.comparing(Bloque::inicio)).toList()) {
+            if (b.inicio().isAfter(cursor)) {
+                agregarHueco(r, cursor, b.inicio().isBefore(hasta) ? b.inicio() : hasta);
+            }
+            if (b.fin().isAfter(cursor)) {
+                cursor = b.fin();
+            }
+        }
+        agregarHueco(r, cursor, hasta);
+        return r;
+    }
+
+    private static void agregarHueco(List<Hueco> huecos, Instant inicio, Instant fin) {
+        if (!Duration.between(inicio, fin).minus(TRAMO).isNegative()) {
+            huecos.add(new Hueco(inicio, fin));
+        }
     }
 
     private static boolean libre(long consolaId, Bloque b, List<ReservaVista> reservas, List<BloqueoVista> bloqueos,

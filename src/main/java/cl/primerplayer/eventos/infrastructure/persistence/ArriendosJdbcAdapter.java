@@ -5,6 +5,7 @@ import static cl.primerplayer.eventos.infrastructure.persistence.AgendaYCuposJdb
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.util.List;
@@ -20,8 +21,10 @@ import cl.primerplayer.eventos.api.ArriendosUseCase.BloqueoVista;
 import cl.primerplayer.eventos.api.ArriendosUseCase.ConsolaVista;
 import cl.primerplayer.eventos.api.ArriendosUseCase.DatosConsola;
 import cl.primerplayer.eventos.api.ArriendosUseCase.EstadoReserva;
+import cl.primerplayer.eventos.api.ArriendosUseCase.EventoAgendado;
 import cl.primerplayer.eventos.api.ArriendosUseCase.NuevoBloqueo;
 import cl.primerplayer.eventos.api.ArriendosUseCase.ReservaVista;
+import cl.primerplayer.eventos.api.TipoEvento;
 import cl.primerplayer.eventos.application.port.out.ArriendosRepositorio;
 import lombok.RequiredArgsConstructor;
 
@@ -171,6 +174,25 @@ class ArriendosJdbcAdapter implements ArriendosRepositorio {
     @Override
     public boolean quitarBloqueo(long id) {
         return jdbc.update("DELETE FROM bloqueo_arriendo WHERE id = ?", id) == 1;
+    }
+
+    // ---------- calendario ----------
+
+    @Override
+    public List<EventoAgendado> eventos(Instant desde, Instant hasta, Duration duracionEstimada) {
+        double segundos = duracionEstimada.toSeconds();
+        return jdbc.query("""
+                SELECT id, titulo, tipo, publicado, fecha_hora AS inicio,
+                       COALESCE(fecha_hora_fin, fecha_hora + make_interval(secs => ?)) AS fin
+                FROM evento
+                WHERE eliminado_en IS NULL
+                  AND tstzrange(fecha_hora, COALESCE(fecha_hora_fin, fecha_hora + make_interval(secs => ?)))
+                      && tstzrange(?, ?)
+                ORDER BY fecha_hora, id
+                """, (rs, n) -> new EventoAgendado(rs.getLong("id"), rs.getString("titulo"),
+                        TipoEvento.desdeSlug(rs.getString("tipo")), instante(rs, "inicio"), instante(rs, "fin"),
+                        rs.getBoolean("publicado")),
+                segundos, segundos, utc(desde), utc(hasta));
     }
 
     // ---------- mapeo ----------

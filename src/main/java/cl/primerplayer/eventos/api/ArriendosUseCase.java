@@ -8,7 +8,8 @@ import java.util.List;
 import cl.primerplayer.shared.api.UsuarioActual;
 
 /**
- * Arriendo de consolas por 30 min o 1 h. La tienda abre de martes a domingo; cada consola tiene su horario.
+ * Arriendo de consolas por 30 min o 1 h, partiendo en cualquier minuto. La tienda abre de martes a domingo; cada
+ * consola tiene su horario.
  * Una consola que crea o edita un VENDEDOR queda PENDIENTE hasta que un ADMIN la aprueba.
  */
 public interface ArriendosUseCase {
@@ -22,7 +23,7 @@ public interface ArriendosUseCase {
     /** Consolas aprobadas y activas. */
     List<ConsolaVista> consolasPublicas();
 
-    /** Medias horas del día por consola aprobada y activa; día cerrado (lunes) = lista vacía. */
+    /** Medias horas y huecos libres del día por consola aprobada y activa; día cerrado (lunes) = lista vacía. */
     Disponibilidad disponibilidad(LocalDate dia);
 
     // ---------- cliente ----------
@@ -86,9 +87,28 @@ public interface ArriendosUseCase {
     /** {@code libre = false}: reservada, bloqueada, cumpleaños o ya pasó. */
     record Tramo(Instant inicio, boolean libre) {}
 
-    record ConsolaDelDia(ConsolaVista consola, List<Tramo> tramos) {}
+    /** Rango libre {@code [inicio, fin)} de al menos 30 min: cabe una reserva que parta en cualquier minuto. */
+    record Hueco(Instant inicio, Instant fin) {}
+
+    record ConsolaDelDia(ConsolaVista consola, List<Tramo> tramos, List<Hueco> huecos) {}
 
     record Disponibilidad(LocalDate dia, boolean abierto, List<ConsolaDelDia> consolas) {}
 
     record Dia(LocalDate dia, List<ReservaVista> reservas, List<BloqueoVista> bloqueos) {}
+
+    // ---------- calendario de la tienda ----------
+
+    /** Máximo de días que abarca una consulta del calendario. */
+    int DIAS_CALENDARIO = 31;
+
+    /**
+     * Reservas, bloqueos y eventos (incluidos los cumpleaños ya aprobados) de {@code [desde, hasta]}, en días de Chile.
+     */
+    Calendario calendario(LocalDate desde, LocalDate hasta);
+
+    /** Evento vigente de la agenda (publicado o no); sin hora de término ocupa la duración estimada. */
+    record EventoAgendado(long id, String titulo, TipoEvento tipo, Instant inicio, Instant fin, boolean publicado) {}
+
+    record Calendario(LocalDate desde, LocalDate hasta, List<LocalDate> cerrados, List<ConsolaVista> consolas,
+                      List<ReservaVista> reservas, List<BloqueoVista> bloqueos, List<EventoAgendado> eventos) {}
 }

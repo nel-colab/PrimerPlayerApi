@@ -54,14 +54,19 @@ class ArriendosController {
     }
 
     @GetMapping("/api/v1/arriendos/disponibilidad")
-    @Operation(summary = "Medias horas del día por consola",
-            description = "fecha = YYYY-MM-DD (hora de Chile). Lunes: abierto = false. libre = false si está tomada, "
-                    + "bloqueada, en un cumpleaños o ya pasó. Una reserva de 1 h necesita dos medias horas seguidas libres.")
+    @Operation(summary = "Disponibilidad del día por consola",
+            description = "fecha = YYYY-MM-DD (hora de Chile). Lunes: abierto = false. huecos = rangos libres de al "
+                    + "menos 30 min (sin reservas, bloqueos ni cumpleaños, y desde el próximo minuto): una reserva "
+                    + "puede partir en cualquier minuto [inicio, fin - duración]. tramos (medias horas) se mantiene por "
+                    + "compatibilidad.")
     DisponibilidadResponse disponibilidad(@RequestParam String fecha) {
         var d = arriendos.disponibilidad(fecha(fecha));
         return new DisponibilidadResponse(d.dia(), d.abierto(), d.consolas().stream()
-                .map(c -> new ConsolaDelDiaResponse(ConsolaResponse.publica(c.consola()), c.tramos().stream()
-                        .map(t -> new TramoResponse(FechasTienda.enZona(t.inicio()), t.libre())).toList()))
+                .map(c -> new ConsolaDelDiaResponse(ConsolaResponse.publica(c.consola()),
+                        c.tramos().stream().map(t -> new TramoResponse(FechasTienda.enZona(t.inicio()), t.libre()))
+                                .toList(),
+                        c.huecos().stream().map(h -> new RangoResponse(FechasTienda.enZona(h.inicio()),
+                                FechasTienda.enZona(h.fin()))).toList()))
                 .toList());
     }
 
@@ -71,7 +76,8 @@ class ArriendosController {
     @PreAuthorize("isAuthenticated()")
     @SecurityRequirement(name = "bearer")
     @Operation(summary = "Reservar una consola",
-            description = "minutos = 30 | 60. Errores: rental-slot-taken (409), validation (400).")
+            description = "minutos = 30 | 60; inicio en cualquier minuto exacto dentro del horario. "
+                    + "Errores: rental-slot-taken (409), validation (400).")
     ResponseEntity<ReservaResponse> reservar(@Valid @RequestBody ReservaRequest req,
                                              @AuthenticationPrincipal UsuarioActual usuario) {
         var r = arriendos.reservar(usuario.id(), new ArriendosUseCase.NuevaReserva(req.consolaId(),
@@ -159,6 +165,22 @@ class ArriendosController {
                 d.bloqueos().stream().map(BloqueoResponse::de).toList());
     }
 
+    @GetMapping("/api/v1/admin/arriendos/calendario")
+    @PreAuthorize("hasAnyRole('VENDEDOR','ADMIN')")
+    @SecurityRequirement(name = "bearer")
+    @Operation(summary = "Calendario: reservas, bloqueos y eventos de un rango de días",
+            description = "desde y hasta = YYYY-MM-DD (hora de Chile), ambos incluidos, hasta 31 días. Incluye todos "
+                    + "los eventos vigentes (publicados o no, y los cumpleaños aprobados) y los días cerrados.")
+    CalendarioResponse calendario(@RequestParam String desde, @RequestParam String hasta) {
+        var c = arriendos.calendario(fecha(desde), fecha(hasta));
+        return new CalendarioResponse(c.desde(), c.hasta(), c.cerrados(),
+                c.consolas().stream().map(ConsolaResponse::de).toList(),
+                c.reservas().stream().map(ReservaResponse::de).toList(),
+                c.bloqueos().stream().map(BloqueoResponse::de).toList(),
+                c.eventos().stream().map(e -> new EventoAgendadoResponse(e.id(), e.titulo(), e.tipo().slug(),
+                        FechasTienda.enZona(e.inicio()), FechasTienda.enZona(e.fin()), e.publicado())).toList());
+    }
+
     @PostMapping("/api/v1/admin/arriendos")
     @PreAuthorize("hasAnyRole('VENDEDOR','ADMIN')")
     @SecurityRequirement(name = "bearer")
@@ -235,7 +257,16 @@ class ArriendosController {
 
     record TramoResponse(OffsetDateTime inicio, boolean libre) {}
 
-    record ConsolaDelDiaResponse(ConsolaResponse consola, List<TramoResponse> tramos) {}
+    record RangoResponse(OffsetDateTime inicio, OffsetDateTime fin) {}
+
+    record ConsolaDelDiaResponse(ConsolaResponse consola, List<TramoResponse> tramos, List<RangoResponse> huecos) {}
+
+    record EventoAgendadoResponse(long id, String titulo, String tipo, OffsetDateTime inicio, OffsetDateTime fin,
+                                  boolean publicado) {}
+
+    record CalendarioResponse(LocalDate desde, LocalDate hasta, List<LocalDate> cerrados,
+                              List<ConsolaResponse> consolas, List<ReservaResponse> reservas,
+                              List<BloqueoResponse> bloqueos, List<EventoAgendadoResponse> eventos) {}
 
     record DisponibilidadResponse(LocalDate fecha, boolean abierto, List<ConsolaDelDiaResponse> consolas) {}
 

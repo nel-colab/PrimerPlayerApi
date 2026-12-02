@@ -1,5 +1,6 @@
 package cl.primerplayer.eventos.application.port.out;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -8,6 +9,7 @@ import cl.primerplayer.eventos.api.ArriendosUseCase.Aprobacion;
 import cl.primerplayer.eventos.api.ArriendosUseCase.BloqueoVista;
 import cl.primerplayer.eventos.api.ArriendosUseCase.ConsolaVista;
 import cl.primerplayer.eventos.api.ArriendosUseCase.DatosConsola;
+import cl.primerplayer.eventos.api.ArriendosUseCase.EventoAgendado;
 import cl.primerplayer.eventos.api.ArriendosUseCase.NuevoBloqueo;
 import cl.primerplayer.eventos.api.ArriendosUseCase.ReservaVista;
 
@@ -49,4 +51,9 @@ public interface ArriendosRepositorio {
     long guardarBloqueo(NuevoBloqueo n, long usuarioId);
 
     boolean quitarBloqueo(long id);
+
+    // ---------- calendario ----------
+
+    /** Eventos vigentes (publicados o no) que se traslapan con {@code [desde, hasta)}. */
+    List<EventoAgendado> eventos(Instant desde, Instant hasta, Duration duracionEstimada);
 }
