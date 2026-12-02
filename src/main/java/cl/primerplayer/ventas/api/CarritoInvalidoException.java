@@ -20,10 +20,14 @@ public class CarritoInvalidoException extends ExcepcionNegocio {
         return new CarritoInvalidoException("empty", "El carrito está vacío.", List.of());
     }
 
-    /** {@code empty} e {@code invalid-quantity} son 422; el resto (stock, cupos, límites, disponibilidad) 409. */
+    /**
+     * {@code empty}, {@code invalid-quantity} y los datos de un arriendo ({@code rental-invalid},
+     * {@code rental-name-required}) son 422; el resto (stock, cupos, límites, disponibilidad, horario tomado) 409.
+     */
     static HttpStatus estado(String code) {
         return switch (code) {
-            case "empty", "invalid-quantity" -> HttpStatus.UNPROCESSABLE_ENTITY;
+            case "empty", "invalid-quantity", "rental-invalid", "rental-name-required" ->
+                    HttpStatus.UNPROCESSABLE_ENTITY;
             default -> HttpStatus.CONFLICT;
         };
     }

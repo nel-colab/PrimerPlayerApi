@@ -69,12 +69,15 @@ class VentaWebJdbcAdapter implements VentaWebRepositorio {
                 p.idempotencyKey(), p.hash(), ts(p.expiraEn()), ts(p.pagadoEn()), ts(p.creadoEn()), ts(p.creadoEn()));
         for (ItemNuevo i : p.items()) {
             boolean producto = "product".equals(i.tipo());
+            boolean evento = "event".equals(i.tipo());
+            boolean arriendo = "rental".equals(i.tipo());
             jdbc.update("""
-                    INSERT INTO pedido_item (pedido_id, tipo, producto_id, evento_id, nombre, cantidad, precio_unitario,
-                                             variante_id)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                    """, id, i.tipo(), producto ? i.itemId() : null, producto ? null : i.itemId(), i.nombre(),
-                    i.cantidad(), i.precioUnitario(), producto ? i.varianteId() : null);
+                    INSERT INTO pedido_item (pedido_id, tipo, producto_id, evento_id, consola_id, reserva_inicio, nombre,
+                                             cantidad, precio_unitario, variante_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, id, i.tipo(), producto ? i.itemId() : null, evento ? i.itemId() : null,
+                    arriendo ? i.itemId() : null, arriendo ? ts(i.inicio()) : null, i.nombre(), i.cantidad(),
+                    i.precioUnitario(), producto ? i.varianteId() : null);
         }
         return id;
     }

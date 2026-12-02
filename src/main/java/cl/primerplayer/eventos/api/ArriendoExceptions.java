@@ -1,5 +1,7 @@
 package cl.primerplayer.eventos.api;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 
 import cl.primerplayer.shared.api.ExcepcionNegocio;
@@ -12,6 +14,20 @@ public final class ArriendoExceptions {
     public static class HorarioOcupado extends ExcepcionNegocio {
         public HorarioOcupado() {
             super("rental-slot-taken", HttpStatus.CONFLICT, "Ese horario ya no está disponible para esa consola.");
+        }
+
+        /** Para una línea del carrito o de la venta ({@code errors[].line}). */
+        public HorarioOcupado(int linea, long consolaId) {
+            super("rental-slot-taken", HttpStatus.CONFLICT, "Ese horario ya no está disponible para esa consola.",
+                    List.of(new ErrorLinea(linea, "rental", consolaId, "rental-slot-taken", null)));
+        }
+    }
+
+    /** 409 {@code rental-paid}: la reserva se pagó; se devuelve con un reembolso de su venta o pedido. */
+    public static class ReservaPagada extends ExcepcionNegocio {
+        public ReservaPagada() {
+            super("rental-paid", HttpStatus.CONFLICT,
+                    "La reserva está pagada: se devuelve con un reembolso de su venta o pedido.");
         }
     }
 

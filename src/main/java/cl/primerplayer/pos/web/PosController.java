@@ -19,6 +19,7 @@ import cl.primerplayer.pagos.api.PagosMostrador.PagoMostrador;
 import cl.primerplayer.pos.api.PosUseCase;
 import cl.primerplayer.pos.web.dto.ValidacionPosResponse;
 import cl.primerplayer.pos.web.dto.VentaPosRequest;
+import cl.primerplayer.shared.api.FechasTienda;
 import cl.primerplayer.shared.api.UsuarioActual;
 import cl.primerplayer.shared.api.ValidacionException;
 import cl.primerplayer.ventas.api.PedidoResponse;
@@ -80,7 +81,9 @@ class PosController {
     }
 
     private static List<LineaCarrito> lineas(VentaPosRequest req) {
-        return req.lineas().stream().map(l -> new LineaCarrito(l.type(), l.itemId(), l.quantity(), l.varianteId())).toList();
+        return req.lineas().stream().map(l -> new LineaCarrito(l.type(), l.itemId(), l.quantity(), l.varianteId(),
+                l.inicio() == null || l.inicio().isBlank() ? null : FechasTienda.parse("inicio", l.inicio()),
+                l.minutos(), l.nombre(), l.telefono())).toList();
     }
 
     private static List<PagoMostrador> pagos(VentaPosRequest req) {

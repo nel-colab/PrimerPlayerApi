@@ -13,18 +13,18 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
+import java.time.format.DateTimeFormatter;
+
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import cl.primerplayer.eventos.api.ArriendoExceptions;
+import cl.primerplayer.eventos.api.ArriendosOperaciones;
 import cl.primerplayer.eventos.api.ArriendosUseCase;
 import cl.primerplayer.eventos.application.port.out.AgendaRepositorio.Ocupacion;
 import cl.primerplayer.eventos.application.port.out.ArriendosRepositorio;
 import cl.primerplayer.eventos.domain.Bloque;
-import cl.primerplayer.identidad.api.ConsultarUsuarioUseCase;
-import cl.primerplayer.identidad.api.CorreoSinVerificarException;
-import cl.primerplayer.identidad.api.ListaNegraException;
-import cl.primerplayer.identidad.api.UsuarioResumen;
 import cl.primerplayer.shared.api.FechasTienda;
 import cl.primerplayer.shared.api.RecursoNoEncontradoException;
 import cl.primerplayer.shared.api.Rol;
@@ -34,16 +34,17 @@ import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
-class ArriendosService implements ArriendosUseCase {
+class ArriendosService implements ArriendosUseCase, ArriendosOperaciones {
 
     /** Hasta cuántos días adelante se puede reservar. */
     static final int DIAS_ADELANTE = 60;
     private static final Duration TRAMO = Duration.ofMinutes(MEDIA_HORA);
+    private static final DateTimeFormatter DIA_HORA = DateTimeFormatter.ofPattern("dd/MM HH:mm");
+    private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
 
     private final ArriendosRepositorio repo;
     private final Agenda agenda;
     private final EventosProperties props;
-    private final ConsultarUsuarioUseCase usuarios;
     private final Clock clock;
 
     // ---------- público ----------
@@ -89,34 +90,69 @@ class ArriendosService implements ArriendosUseCase {
     // ---------- cliente ----------
 
     @Override
-    @Transactional
-    public ReservaVista reservar(long clienteId, NuevaReserva n) {
-        switch (usuarios.estadoParaComprar(clienteId)) {
-            case LISTA_NEGRA -> throw new ListaNegraException();
-            case SIN_VERIFICAR, NO_DISPONIBLE -> throw new CorreoSinVerificarException();
-            case PERMITIDO -> { /* sigue */ }
-        }
-        UsuarioResumen cliente = usuarios.buscarActivo(clienteId).orElseThrow(CorreoSinVerificarException::new);
-        return guardar(n.consolaId(), n.inicio(), n.minutos(), clienteId, cliente.nombre(), cliente.telefono(),
-                clienteId, true);
-    }
-
-    @Override
     @Transactional(readOnly = true)
     public List<ReservaVista> deCliente(long clienteId) {
         return repo.deCliente(clienteId);
     }
 
+    // ---------- cobro: carrito web y venta de mostrador ----------
+
     @Override
-    @Transactional
-    public ReservaVista cancelarPropia(long clienteId, long reservaId) {
-        ReservaVista r = repo.reserva(reservaId)
-                .filter(x -> x.clienteId() != null && x.clienteId() == clienteId)   // ajena => 404
-                .orElseThrow(() -> noExiste("La reserva", reservaId));
-        if (!r.inicio().isAfter(clock.instant())) {
+    @Transactional(readOnly = true)
+    public Cotizacion cotizar(long consolaId, Instant inicio, int minutos) {
+        ConsolaVista c = repo.consola(consolaId).filter(ArriendosService::seArrienda).orElse(null);
+        if (c == null) {
+            return new Cotizacion(null, 0, "item-unavailable");
+        }
+        String nombre = nombre(c, inicio, minutos);
+        long precio = precio(c, minutos);
+        if (problema(c, inicio, minutos) != null) {
+            return new Cotizacion(nombre, precio, "rental-invalid");
+        }
+        return new Cotizacion(nombre, precio, estaLibre(c.id(), inicio, minutos) ? null : "rental-slot-taken");
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void reservar(long pedidoId, Long clienteId, long creadoPor, List<LineaArriendo> lineas, boolean pagadas) {
+        agenda.bloquear();   // serializa con otras reservas, bloqueos y cumpleaños
+        EstadoReserva estado = pagadas ? EstadoReserva.RESERVADA : EstadoReserva.PENDIENTE_PAGO;
+        for (int i = 0; i < lineas.size(); i++) {
+            LineaArriendo l = lineas.get(i);
+            ConsolaVista c = repo.consola(l.consolaId()).filter(ArriendosService::seArrienda).orElse(null);
+            // Ya se validó al armar el pedido: si algo cambió entre medio, la hora ya no se puede tomar.
+            if (c == null || problema(c, l.inicio(), l.minutos()) != null || !estaLibre(c.id(), l.inicio(), l.minutos())) {
+                throw new ArriendoExceptions.HorarioOcupado(i, l.consolaId());
+            }
+            try {
+                repo.guardarReserva(c.id(), clienteId, l.nombre(), l.telefono(), l.inicio(),
+                        l.inicio().plus(Duration.ofMinutes(l.minutos())), precio(c, l.minutos()), creadoPor, estado,
+                        pedidoId);
+            } catch (ArriendoExceptions.HorarioOcupado e) {   // la red final de la base (EXCLUDE)
+                throw new ArriendoExceptions.HorarioOcupado(i, l.consolaId());
+            }
+        }
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void confirmar(long pedidoId) {
+        repo.confirmarDePedido(pedidoId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void liberar(long pedidoId) {
+        repo.cancelarDePedido(pedidoId, clock.instant());
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void devolver(long pedidoId, long consolaId, Instant inicio) {
+        Instant ahora = clock.instant();
+        if (!inicio.isAfter(ahora) || !repo.cancelarDePedido(pedidoId, consolaId, inicio, ahora)) {
             throw new ArriendoExceptions.NoCancelable();
         }
-        return cancelarSiVigente(r, clienteId);
     }
 
     // ---------- tienda: consolas ----------
@@ -212,19 +248,15 @@ class ArriendosService implements ArriendosUseCase {
 
     @Override
     @Transactional
-    public ReservaVista reservarEnMostrador(NuevaReservaMostrador n, long vendedorId) {
-        if (n.nombre() == null || n.nombre().isBlank()) {
-            throw new ValidacionException("nombre", "Indica el nombre de quien arrienda.");
-        }
-        String telefono = n.telefono() == null || n.telefono().isBlank() ? null : n.telefono().strip();
-        return guardar(n.consolaId(), n.inicio(), n.minutos(), null, n.nombre().strip(), telefono, vendedorId, false);
-    }
-
-    @Override
-    @Transactional
     public ReservaVista cancelar(long reservaId, long usuarioId) {
         ReservaVista r = repo.reserva(reservaId).orElseThrow(() -> noExiste("La reserva", reservaId));
-        return cancelarSiVigente(r, usuarioId);
+        if (r.pedidoId() != null) {
+            throw new ArriendoExceptions.ReservaPagada();
+        }
+        if (!repo.cancelarReserva(r.id(), usuarioId, clock.instant())) {
+            throw new ArriendoExceptions.NoCancelable();
+        }
+        return repo.reserva(r.id()).orElseThrow();
     }
 
     @Override
@@ -254,57 +286,49 @@ class ArriendosService implements ArriendosUseCase {
 
     // ---------- reglas ----------
 
-    private ReservaVista guardar(long consolaId, Instant inicio, int minutos, Long clienteId, String nombre,
-                                 String telefono, long creadoPor, boolean soloPublica) {
-        if (minutos != MEDIA_HORA && minutos != UNA_HORA) {
-            throw new ValidacionException("minutos", "La duración es de 30 o 60 minutos.");
-        }
-        if (inicio == null) {
-            throw new ValidacionException("inicio", "Indica la hora de inicio.");
-        }
-        agenda.bloquear();   // serializa con otras reservas, bloqueos y cumpleaños
-        ConsolaVista c = repo.consola(consolaId)
-                .filter(x -> !soloPublica || (x.activa() && x.aprobacion() == Aprobacion.APROBADO))
-                .orElseThrow(() -> noExiste("La consola", consolaId));
-        Instant ahora = clock.instant();
-        ZonedDateTime local = inicio.atZone(FechasTienda.ZONA);
-        LocalDate dia = local.toLocalDate();
-        Bloque bloque = new Bloque(inicio, inicio.plus(Duration.ofMinutes(minutos)));
-
-        if (!abierto(dia)) {
-            throw new ValidacionException("inicio", "La tienda abre de martes a domingo.");
-        }
-        if (!inicio.isAfter(ahora)) {
-            throw new ValidacionException("inicio", "Ese horario ya pasó.");
-        }
-        if (dia.isAfter(LocalDate.now(clock.withZone(FechasTienda.ZONA)).plusDays(DIAS_ADELANTE))) {
-            throw new ValidacionException("inicio", "Se puede reservar hasta " + DIAS_ADELANTE + " días adelante.");
-        }
-        LocalTime desde = local.toLocalTime();
-        LocalTime hasta = bloque.fin().atZone(FechasTienda.ZONA).toLocalTime();
-        // Cualquier minuto exacto (sin segundos), siempre que la reserva completa quede dentro del horario.
-        boolean enHorario = desde.equals(desde.truncatedTo(ChronoUnit.MINUTES))
-                && !desde.isBefore(c.horaDesde()) && !hasta.isAfter(c.horaHasta()) && hasta.isAfter(desde);
-        if (!enHorario) {
-            throw new ValidacionException("inicio", "Elige un inicio (en minutos exactos) para que la reserva quede "
-                    + "dentro del horario de la consola (" + c.horaDesde() + " a " + c.horaHasta() + ").");
-        }
-        boolean libre = libre(consolaId, bloque, repo.reservas(bloque.inicio(), bloque.fin(), consolaId),
-                repo.bloqueos(bloque.inicio(), bloque.fin(), consolaId), cumpleanos(bloque));
-        if (!libre) {
-            throw new ArriendoExceptions.HorarioOcupado();
-        }
-        long precio = minutos == MEDIA_HORA ? c.precioMediaHora() : c.precioHora();
-        long id = repo.guardarReserva(consolaId, clienteId, nombre, telefono, bloque.inicio(), bloque.fin(), precio,
-                creadoPor);
-        return repo.reserva(id).orElseThrow();
+    private static boolean seArrienda(ConsolaVista c) {
+        return c.activa() && c.aprobacion() == Aprobacion.APROBADO;
     }
 
-    private ReservaVista cancelarSiVigente(ReservaVista r, long usuarioId) {
-        if (!repo.cancelarReserva(r.id(), usuarioId, clock.instant())) {
-            throw new ArriendoExceptions.NoCancelable();
+    private static long precio(ConsolaVista c, int minutos) {
+        return minutos == MEDIA_HORA ? c.precioMediaHora() : c.precioHora();
+    }
+
+    /** "Arriendo PlayStation 5 · 03/12 15:17–16:17" (snapshot que queda en el pedido). */
+    private static String nombre(ConsolaVista c, Instant inicio, int minutos) {
+        if (inicio == null) {
+            return "Arriendo " + c.nombre();
         }
-        return repo.reserva(r.id()).orElseThrow();
+        ZonedDateTime desde = inicio.atZone(FechasTienda.ZONA);
+        return "Arriendo " + c.nombre() + " · " + DIA_HORA.format(desde) + "–"
+                + HORA.format(desde.plusMinutes(minutos));
+    }
+
+    /**
+     * Por qué no se puede tomar la hora (sin mirar la agenda), o {@code null}: duración de 30 o 60 min, día abierto,
+     * futura, dentro de los días permitidos y completa dentro del horario de la consola, partiendo en minuto exacto.
+     */
+    private String problema(ConsolaVista c, Instant inicio, int minutos) {
+        if ((minutos != MEDIA_HORA && minutos != UNA_HORA) || inicio == null) {
+            return "duracion";
+        }
+        ZonedDateTime local = inicio.atZone(FechasTienda.ZONA);
+        LocalDate dia = local.toLocalDate();
+        if (!abierto(dia) || !inicio.isAfter(clock.instant())
+                || dia.isAfter(LocalDate.now(clock.withZone(FechasTienda.ZONA)).plusDays(DIAS_ADELANTE))) {
+            return "dia";
+        }
+        LocalTime desde = local.toLocalTime();
+        LocalTime hasta = local.plusMinutes(minutos).toLocalTime();
+        boolean enHorario = desde.equals(desde.truncatedTo(ChronoUnit.MINUTES))
+                && !desde.isBefore(c.horaDesde()) && !hasta.isAfter(c.horaHasta()) && hasta.isAfter(desde);
+        return enHorario ? null : "horario";
+    }
+
+    private boolean estaLibre(long consolaId, Instant inicio, int minutos) {
+        Bloque b = new Bloque(inicio, inicio.plus(Duration.ofMinutes(minutos)));
+        return libre(consolaId, b, repo.reservas(b.inicio(), b.fin(), consolaId),
+                repo.bloqueos(b.inicio(), b.fin(), consolaId), cumpleanos(b));
     }
 
     static boolean abierto(LocalDate dia) {

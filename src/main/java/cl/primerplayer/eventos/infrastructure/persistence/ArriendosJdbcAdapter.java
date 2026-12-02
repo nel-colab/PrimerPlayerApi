@@ -44,7 +44,7 @@ class ArriendosJdbcAdapter implements ArriendosRepositorio {
 
     private static final String RESERVA = """
             SELECT r.id, r.consola_id, c.nombre AS consola, r.cliente_id, r.nombre, r.telefono, r.inicio, r.fin,
-                   r.precio, r.estado
+                   r.precio, r.estado, r.pedido_id
             FROM reserva_consola r JOIN consola_arriendo c ON c.id = r.consola_id
             """;
 
@@ -113,7 +113,7 @@ class ArriendosJdbcAdapter implements ArriendosRepositorio {
     @Override
     public List<ReservaVista> reservas(Instant desde, Instant hasta, Long consolaId) {
         return jdbc.query(RESERVA + """
-                WHERE r.estado = 'RESERVADA' AND r.inicio < ? AND r.fin > ? AND (?::bigint IS NULL OR r.consola_id = ?)
+                WHERE r.estado <> 'CANCELADA' AND r.inicio < ? AND r.fin > ? AND (?::bigint IS NULL OR r.consola_id = ?)
                 ORDER BY r.inicio, c.nombre
                 """, ArriendosJdbcAdapter::reserva, utc(hasta), utc(desde), consolaId, consolaId);
     }
@@ -131,15 +131,39 @@ class ArriendosJdbcAdapter implements ArriendosRepositorio {
 
     @Override
     public long guardarReserva(long consolaId, Long clienteId, String nombre, String telefono, Instant inicio,
-                               Instant fin, long precio, long creadoPor) {
+                               Instant fin, long precio, long creadoPor, EstadoReserva estado, long pedidoId) {
         try {
             return jdbc.queryForObject("""
-                    INSERT INTO reserva_consola (consola_id, cliente_id, nombre, telefono, inicio, fin, precio, creado_por)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
-                    """, Long.class, consolaId, clienteId, nombre, telefono, utc(inicio), utc(fin), precio, creadoPor);
+                    INSERT INTO reserva_consola (consola_id, cliente_id, nombre, telefono, inicio, fin, precio, creado_por,
+                                                 estado, pedido_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+                    """, Long.class, consolaId, clienteId, nombre, telefono, utc(inicio), utc(fin), precio, creadoPor,
+                    estado.name(), pedidoId);
         } catch (DataIntegrityViolationException e) {
             throw new ArriendoExceptions.HorarioOcupado();   // EXCLUDE: red final contra dos reservas a la vez
         }
+    }
+
+    @Override
+    public void confirmarDePedido(long pedidoId) {
+        jdbc.update("UPDATE reserva_consola SET estado = 'RESERVADA' WHERE pedido_id = ? AND estado = 'PENDIENTE_PAGO'",
+                pedidoId);
+    }
+
+    @Override
+    public void cancelarDePedido(long pedidoId, Instant ahora) {
+        jdbc.update("""
+                UPDATE reserva_consola SET estado = 'CANCELADA', cancelada_en = ?
+                WHERE pedido_id = ? AND estado <> 'CANCELADA'
+                """, utc(ahora), pedidoId);
+    }
+
+    @Override
+    public boolean cancelarDePedido(long pedidoId, long consolaId, Instant inicio, Instant ahora) {
+        return jdbc.update("""
+                UPDATE reserva_consola SET estado = 'CANCELADA', cancelada_en = ?
+                WHERE pedido_id = ? AND consola_id = ? AND inicio = ? AND estado = 'RESERVADA'
+                """, utc(ahora), pedidoId, consolaId, utc(inicio)) == 1;
     }
 
     @Override
@@ -216,6 +240,6 @@ class ArriendosJdbcAdapter implements ArriendosRepositorio {
         return new ReservaVista(rs.getLong("id"), rs.getLong("consola_id"), rs.getString("consola"),
                 rs.getObject("cliente_id", Long.class), rs.getString("nombre"), rs.getString("telefono"),
                 instante(rs, "inicio"), instante(rs, "fin"), rs.getLong("precio"),
-                EstadoReserva.valueOf(rs.getString("estado")));
+                EstadoReserva.valueOf(rs.getString("estado")), rs.getObject("pedido_id", Long.class));
     }
 }

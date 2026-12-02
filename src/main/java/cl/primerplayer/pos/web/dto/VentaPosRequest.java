@@ -6,6 +6,7 @@ import java.util.UUID;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 /**
  * Venta de mostrador. {@code pagos} usa el mismo formato que {@code Payment} del frontend:
@@ -18,11 +19,17 @@ public record VentaPosRequest(
         Boolean confirmarVueltoDistinto) {
 
     public record Linea(
-            @Schema(example = "product", description = "product | event") @NotNull String type,
+            @Schema(example = "product", description = "product | event | rental (itemId = consola, quantity = 1)")
+            @NotNull String type,
             @Schema(example = "42") @NotNull Long itemId,
             @Schema(example = "1") @NotNull Integer quantity,
             @Schema(example = "7", description = "variante (color, modelo…); obligatoria si el producto tiene variedad")
-            Long varianteId) {}
+            Long varianteId,
+            @Schema(example = "2026-12-05T15:17", description = "arriendo: inicio de la hora (hora de Chile o ISO con zona)")
+            String inicio,
+            @Schema(example = "60", description = "arriendo: 30 | 60") Integer minutos,
+            @Schema(example = "Diego", description = "arriendo: quien juega (obligatorio)") @Size(max = 80) String nombre,
+            @Schema(description = "arriendo: teléfono (opcional)") @Size(max = 20) String telefono) {}
 
     public record Pago(
             @Schema(example = "efectivo", description = "efectivo | debito | credito | prepago | transferencia | "
