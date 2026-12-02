@@ -67,13 +67,13 @@ class ArriendosIntegracionTest {
         LocalDate d;
         do {
             d = LocalDate.now(FechasTienda.ZONA).plusDays(DIA.getAndIncrement());
-        } while (d.getDayOfWeek() == DayOfWeek.MONDAY);
+        } while (DayOfWeek.MONDAY.equals(d.getDayOfWeek()));
         return d;
     }
 
     static LocalDate lunes() {
         LocalDate d = LocalDate.now(FechasTienda.ZONA).plusDays(1);
-        while (d.getDayOfWeek() != DayOfWeek.MONDAY) {
+        while (!DayOfWeek.MONDAY.equals(d.getDayOfWeek())) {
             d = d.plusDays(1);
         }
         return d;

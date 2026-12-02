@@ -35,6 +35,10 @@ class ArriendosJdbcAdapter implements ArriendosRepositorio {
             FROM consola_arriendo WHERE eliminado_en IS NULL
             """;
 
+    /** Consultas fijas (sin armar SQL en tiempo de ejecución): todas las consolas o solo las que ve el público. */
+    private static final String CONSOLAS_TODAS = CONSOLA + " ORDER BY nombre";
+    private static final String CONSOLAS_PUBLICAS = CONSOLA + " AND activa AND aprobacion = 'APROBADO' ORDER BY nombre";
+
     private static final String RESERVA = """
             SELECT r.id, r.consola_id, c.nombre AS consola, r.cliente_id, r.nombre, r.telefono, r.inicio, r.fin,
                    r.precio, r.estado
@@ -47,8 +51,7 @@ class ArriendosJdbcAdapter implements ArriendosRepositorio {
 
     @Override
     public List<ConsolaVista> consolas(boolean soloPublicas) {
-        String filtro = soloPublicas ? " AND activa AND aprobacion = 'APROBADO'" : "";
-        return jdbc.query(CONSOLA + filtro + " ORDER BY nombre", ArriendosJdbcAdapter::consola);
+        return jdbc.query(soloPublicas ? CONSOLAS_PUBLICAS : CONSOLAS_TODAS, ArriendosJdbcAdapter::consola);
     }
 
     @Override

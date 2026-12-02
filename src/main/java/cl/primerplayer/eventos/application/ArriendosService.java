@@ -283,7 +283,7 @@ class ArriendosService implements ArriendosUseCase {
     }
 
     static boolean abierto(LocalDate dia) {
-        return dia.getDayOfWeek() != DayOfWeek.MONDAY;
+        return !DayOfWeek.MONDAY.equals(dia.getDayOfWeek());
     }
 
     /** Inicios de cada media hora del horario {@code [desde, hasta)} de ese día. */
