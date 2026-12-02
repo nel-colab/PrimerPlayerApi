@@ -25,7 +25,7 @@ PostgreSQL: red interna sin internet · Actuator/métricas: puerto 8081, solo de
 | `prometheus/`, `grafana/`, `loki/`, `alloy/` | Monitoreo: métricas, paneles y logs |
 | `.env.example` | Todas las variables. En el VPS se copia a `.env` (nunca va a git) |
 | `.env.staging.example` | Variables de staging. En el VPS se copia a `.env.staging` (nunca va a git) |
-| `scripts/` | Preparar el servidor y respaldar la base |
+| `scripts/` | Preparar el servidor, respaldar la base y trasladar la tienda a otro servidor |
 
 Los `Jenkinsfile` están en la raíz de cada repo (`PrimerPlayerApi` y `PrimerPlayerFront`).
 
@@ -235,6 +235,51 @@ Puesta en marcha (una vez):
 Flujo recomendado: ramas de trabajo → PR a `develop` → se prueba en staging → PR de `develop` a `main`.
 
 ---
+
+## 15. Trasladar la tienda a otro servidor
+
+Deja el servidor nuevo **idéntico** al actual, todo de una vez: productos, variantes, stock, fotos, categorías,
+tipos, editoriales, franquicias, eventos, banners, paneles, consolas y arriendos, usuarios (con sus contraseñas),
+pedidos y caja. Copia la base completa y las imágenes de MinIO en un solo archivo.
+
+1. **Servidor nuevo listo**: pasos 1 a 9 completos, con la **misma versión** de la API y del front que el servidor
+   actual (los dos desplegados desde el mismo `main`). Su `.env` es propio: el `DOMINIO` y las claves pueden ser
+   distintos.
+2. **Exportar en el servidor actual** (la API se detiene cerca de un minuto, para que nadie cambie stock mientras se
+   copia):
+
+   ```bash
+   cd /opt/runagard/deploy
+   scripts/trasladar.sh exportar        # → traslados/traslado-AAAAMMDD-HHMM.tar
+   ```
+
+   Desde ese momento **no cargues más stock en el servidor actual**: lo que cambie después no viaja.
+3. **Copiar el archivo** al servidor nuevo:
+
+   ```bash
+   ssh deploy@<servidor-nuevo> mkdir -p /opt/runagard/deploy/traslados
+   scp traslados/traslado-AAAAMMDD-HHMM.tar deploy@<servidor-nuevo>:/opt/runagard/deploy/traslados/
+   ```
+
+4. **Importar en el servidor nuevo**. **Reemplaza** su base y sus imágenes; pide escribir `REEMPLAZAR` para
+   confirmar:
+
+   ```bash
+   cd /opt/runagard/deploy
+   scripts/trasladar.sh importar traslados/traslado-AAAAMMDD-HHMM.tar
+   ```
+
+   Al final muestra cuántos productos y archivos quedaron: deben ser los mismos que mostró la exportación.
+5. **Revisar** el sitio nuevo (catálogo, fotos, configuración de inventario, pedidos) y recién entonces apuntar el
+   DNS del dominio al servidor nuevo.
+
+Notas:
+
+- Si el dominio cambia, el script reescribe las URLs de imágenes que guardan el dominio (las de eventos). Las fotos
+  de productos, banners y paneles no lo guardan.
+- Si el servidor nuevo usa otro `PP_AUTH_JWT_SECRETO`, todos vuelven a iniciar sesión (sus contraseñas sirven igual).
+- El archivo trae la base completa con datos de clientes: bórralo de los dos servidores al terminar
+  (`rm traslados/*.tar`). La carpeta `traslados/` no va a git.
 
 ## Día a día
 
