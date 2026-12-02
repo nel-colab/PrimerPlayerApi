@@ -27,5 +27,7 @@ public record ProductoPublicoResponse(
         @Schema(description = "Con descuento vigente: precio sin descuento (precio = el rebajado); null si no hay")
         Long precioNormal,
         @Schema(description = "Porcentaje de descuento vigente; null si no hay") Integer descuento,
-        @Schema(description = "Término del descuento vigente; null si no hay") java.time.Instant descuentoHasta) {
+        @Schema(description = "Término del descuento vigente; null si no hay") java.time.Instant descuentoHasta,
+        @Schema(description = "Qué distingue a las variantes (Color, Pokémon…); null = sin variedad") String etiquetaVariante,
+        @Schema(description = "Variantes para elegir (vacía si el producto no tiene variedad)") List<VarianteDto> variantes) {
 }

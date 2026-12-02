@@ -26,15 +26,17 @@ class StockPersistenceAdapter implements StockRepositorio {
 
     private final StockJpaRepository jpa;
 
-    @Override public Optional<Integer> descontar(long productoId, int cantidad) { return jpa.descontar(productoId, cantidad); }
-    @Override public Optional<Integer> ajustar(long productoId, int delta) { return jpa.ajustar(productoId, delta); }
-    @Override public Optional<CambioStock> reemplazar(long productoId, int stock) {
-        return jpa.reemplazar(productoId, stock)
+    @Override public Optional<Integer> descontar(long varianteId, int cantidad) { return jpa.descontar(varianteId, cantidad); }
+    @Override public Optional<Integer> ajustar(long varianteId, int delta) { return jpa.ajustar(varianteId, delta); }
+    @Override public Optional<CambioStock> reemplazar(long varianteId, int stock) {
+        return jpa.reemplazar(varianteId, stock)
                 .map(fila -> new CambioStock(fila.getAnterior(), fila.getActual()));
     }
-    @Override public Optional<Integer> reponer(long productoId, int cantidad) { return jpa.reponer(productoId, cantidad); }
-    @Override public Optional<Integer> stockActivo(long productoId) { return jpa.stockActivo(productoId); }
-    @Override public boolean existe(long productoId) { return jpa.existsById(productoId); }
+    @Override public Optional<Integer> reponer(long varianteId, int cantidad) { return jpa.reponer(varianteId, cantidad); }
+    @Override public Optional<Integer> stockVariante(long varianteId) { return jpa.stockVariante(varianteId); }
+    @Override public Optional<Integer> totalProducto(long productoId) { return jpa.totalProducto(productoId); }
+    @Override public java.util.List<Long> variantesActivas(long productoId) { return jpa.variantesActivas(productoId); }
+    @Override public java.util.List<Long> variantesTodas(long productoId) { return jpa.variantesTodas(productoId); }
 }
 
 interface MovimientoStockJpaRepository extends JpaRepository<MovimientoStockEntity, Long> {
@@ -50,7 +52,7 @@ class MovimientoStockPersistenceAdapter implements MovimientoStockRepositorio {
     @Override
     public void guardar(MovimientoStock m) {
         jpa.save(new MovimientoStockEntity(null, m.productoId(), m.tipo(), m.cantidad(), m.stockResultante(),
-                m.referencia(), m.motivo(), m.usuarioId(), m.creadoEn()));
+                m.referencia(), m.motivo(), m.usuarioId(), m.creadoEn(), m.varianteId(), null));
     }
 
     @Override
@@ -59,7 +61,8 @@ class MovimientoStockPersistenceAdapter implements MovimientoStockRepositorio {
                 PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "creadoEn", "id")));
         var contenido = pagina.getContent().stream()
                 .map(e -> new MovimientoStock(e.getId(), e.getProductoId(), e.getTipo(), e.getCantidad(),
-                        e.getStockResultante(), e.getReferencia(), e.getMotivo(), e.getUsuarioId(), e.getCreadoEn()))
+                        e.getStockResultante(), e.getReferencia(), e.getMotivo(), e.getUsuarioId(), e.getCreadoEn(),
+                        e.getVarianteId(), e.getVarianteNombre()))
                 .toList();
         return Pagina.de(contenido, page, size, pagina.getTotalElements());
     }

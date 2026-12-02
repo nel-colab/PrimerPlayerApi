@@ -17,13 +17,11 @@ final class ProductosAdmin {
         return new ProductoAdmin(p.id(), d.nombre(), d.descripcion(), d.precio(), d.categoria(), d.tipo(), d.idioma(),
                 d.marca(), d.plataforma(), d.franquicia(), d.linea(), d.codigoBarras(), d.limitePorCliente(),
                 p.stock(), p.popularidad(), p.fechaIngreso(), d.publicado(), d.imagenes(), p.aprobacion(),
-                p.cambioPendiente(), p.version(), p.actualizadoEn());
+                p.cambioPendiente(), p.version(), p.actualizadoEn(), d.etiquetaVariante(), d.variantes());
     }
 
     static DatosProducto conPublicado(DatosProducto d, boolean publicado) {
-        return new DatosProducto(d.nombre(), d.descripcion(), d.precio(), d.categoria(), d.tipo(), d.idioma(),
-                d.marca(), d.plataforma(), d.franquicia(), d.linea(), d.codigoBarras(), d.limitePorCliente(),
-                publicado, d.imagenes());
+        return d.con(publicado, d.imagenes());
     }
 
     /**
@@ -38,7 +36,21 @@ final class ProductosAdmin {
                 && Objects.equals(a.plataforma(), b.plataforma()) && Objects.equals(a.franquicia(), b.franquicia())
                 && Objects.equals(a.linea(), b.linea()) && Objects.equals(a.codigoBarras(), b.codigoBarras())
                 && Objects.equals(a.limitePorCliente(), b.limitePorCliente())
-                && claves(a.imagenes()).equals(claves(b.imagenes()));
+                && claves(a.imagenes()).equals(claves(b.imagenes()))
+                && mismasVariantes(a, b);
+    }
+
+    /** Sin variantes en alguno (= sin cambios); si vienen en ambos, se comparan etiqueta, ids, nombres y códigos. */
+    private static boolean mismasVariantes(DatosProducto actual, DatosProducto nuevos) {
+        if (nuevos.variantes().isEmpty() || actual.variantes().isEmpty()) {
+            return true;
+        }
+        return Objects.equals(actual.etiquetaVariante(), nuevos.etiquetaVariante())
+                && clavesVariantes(actual).equals(clavesVariantes(nuevos));
+    }
+
+    private static List<String> clavesVariantes(DatosProducto d) {
+        return d.variantes().stream().map(v -> v.id() + "|" + v.nombre() + "|" + v.codigoBarras()).toList();
     }
 
     private static List<String> claves(List<ImagenProducto> imagenes) {

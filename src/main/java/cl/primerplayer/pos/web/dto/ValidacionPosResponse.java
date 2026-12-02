@@ -9,5 +9,5 @@ public record ValidacionPosResponse(List<Linea> lines, long total, boolean valid
 
     /** @param available stock o cupos disponibles ({@code null} si el ítem no existe) */
     public record Linea(String type, long itemId, String name, int quantity, long unitPrice, long subtotal,
-                        Integer available) {}
+                        Integer available, Long varianteId) {}
 }

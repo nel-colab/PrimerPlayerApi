@@ -34,5 +34,21 @@ public record ProductoAdmin(
         EstadoAprobacion aprobacion,
         boolean cambioPendiente,
         int version,
-        Instant actualizadoEn) {
+        Instant actualizadoEn,
+        String etiquetaVariante,
+        List<DatosProducto.DatosVariante> variantes) {
+
+    public ProductoAdmin {
+        variantes = variantes == null ? List.of() : List.copyOf(variantes);
+    }
+
+    public ProductoAdmin(long id, String nombre, String descripcion, long precio, String categoria, String tipo,
+                         String idioma, String marca, String plataforma, String franquicia, String linea,
+                         String codigoBarras, Integer limitePorCliente, int stock, int popularidad,
+                         LocalDate fechaIngreso, boolean publicado, List<ImagenProducto> imagenes,
+                         EstadoAprobacion aprobacion, boolean cambioPendiente, int version, Instant actualizadoEn) {
+        this(id, nombre, descripcion, precio, categoria, tipo, idioma, marca, plataforma, franquicia, linea,
+                codigoBarras, limitePorCliente, stock, popularidad, fechaIngreso, publicado, imagenes, aprobacion,
+                cambioPendiente, version, actualizadoEn, null, List.of());
+    }
 }

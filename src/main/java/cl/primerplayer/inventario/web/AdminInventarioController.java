@@ -44,11 +44,11 @@ class AdminInventarioController {
 
     @PostMapping("/{productoId}/ajustes")
     @Operation(summary = "Ajustar stock (+/-) con motivo", description = "Atómico; nunca deja stock negativo. "
-            + "Errores: out-of-stock / stock-limit (409), item-unavailable (404).")
+            + "Errores: out-of-stock / stock-limit (409), variant-required (400), item-unavailable (404).")
     StockResponse ajustar(@PathVariable long productoId, @Valid @RequestBody AjusteStockRequest req,
                           @AuthenticationPrincipal UsuarioActual usuario) {
         return mapper.toResponse(ajustarStock.ajustar(
-                new AjusteStock(productoId, req.delta(), req.motivo(), usuario.id())));
+                new AjusteStock(productoId, req.varianteId(), req.delta(), req.motivo(), usuario.id())));
     }
 
     @GetMapping("/{productoId}/movimientos")

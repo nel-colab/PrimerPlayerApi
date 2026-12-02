@@ -96,7 +96,7 @@ class ReembolsosService implements ReembolsosUseCase {
         }
         List<ItemReembolsable> items = reembolsos.itemsDe(p.id()).stream()
                 .map(i -> new ItemReembolsable(i.tipo(), i.itemId(), i.nombre(), i.cantidad(), i.reembolsada(),
-                        i.disponible(), i.precioUnitario()))
+                        i.disponible(), i.precioUnitario(), i.varianteId()))
                 .toList();
         return new VentaReembolsable(consultas.porCodigo(p.codigo()), limite, motivo, detalle, items,
                 conNombres(reembolsos.delPedido(p.id())));
@@ -145,13 +145,13 @@ class ReembolsosService implements ReembolsosUseCase {
         }
 
         Map<String, ItemVenta> items = reembolsos.itemsDe(p.id()).stream()
-                .collect(Collectors.toMap(i -> clave(i.tipo(), i.itemId()), Function.identity()));
+                .collect(Collectors.toMap(i -> clave(i.tipo(), i.itemId(), i.varianteId()), Function.identity(), (a, b) -> a));
         long montoItems = 0;
         List<ItemNuevo> nuevos = new ArrayList<>();
         List<LineaStock> aReponer = new ArrayList<>();
         for (int n = 0; n < c.lineas().size(); n++) {
             LineaReembolso l = c.lineas().get(n);
-            ItemVenta item = items.get(clave(l.tipo(), l.itemId()));
+            ItemVenta item = buscarItem(items, l);
             // Condicional y atómico: dos reembolsos simultáneos no devuelven más de lo vendido.
             if (item == null || l.cantidad() > item.disponible() || !reembolsos.sumarReembolsada(item.pedidoItemId(), l.cantidad())) {
                 throw ReembolsoInvalidoException.cantidadExcedida(n, l.tipo(), l.itemId(),
@@ -163,7 +163,7 @@ class ReembolsosService implements ReembolsosUseCase {
             if (item.esProducto()) {
                 estado = l.danado() ? "DANADO" : "BUENO";
                 if (!l.danado()) {
-                    aReponer.add(new LineaStock(item.itemId(), l.cantidad()));
+                    aReponer.add(new LineaStock(item.itemId(), item.varianteId(), l.cantidad()));
                 }
             } else {
                 devolverCupos(p.id(), n, l);
@@ -226,7 +226,7 @@ class ReembolsosService implements ReembolsosUseCase {
             if (l.cantidad() < 1) {
                 throw new ValidacionException("items", "Las cantidades deben ser 1 o más.");
             }
-            if (!vistos.add(clave(l.tipo(), l.itemId()))) {
+            if (!vistos.add(clave(l.tipo(), l.itemId(), l.varianteId()))) {
                 throw new ValidacionException("items", "Hay ítems repetidos: agrúpalos en una sola línea.");
             }
         }
@@ -254,8 +254,22 @@ class ReembolsosService implements ReembolsosUseCase {
                 .orElseThrow(() -> new RecursoNoEncontradoException("La venta no existe."));
     }
 
-    private static String clave(String tipo, long itemId) {
-        return tipo + ":" + itemId;
+    private static String clave(String tipo, long itemId, Long varianteId) {
+        return tipo + ":" + itemId + ":" + varianteId;
+    }
+
+    /**
+     * El ítem vendido que se devuelve: por producto y variante; si la línea no dice la variante y el producto se
+     * vendió en una sola, esa.
+     */
+    private static ItemVenta buscarItem(Map<String, ItemVenta> items, LineaReembolso l) {
+        ItemVenta exacto = items.get(clave(l.tipo(), l.itemId(), l.varianteId()));
+        if (exacto != null || l.varianteId() != null) {
+            return exacto;
+        }
+        List<ItemVenta> delProducto = items.values().stream()
+                .filter(i -> i.tipo().equals(l.tipo()) && i.itemId() == l.itemId()).toList();
+        return delProducto.size() == 1 ? delProducto.getFirst() : null;
     }
 
     private String mensajePlazo(Instant limite) {

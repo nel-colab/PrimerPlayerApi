@@ -20,7 +20,9 @@ public record VentaPosRequest(
     public record Linea(
             @Schema(example = "product", description = "product | event") @NotNull String type,
             @Schema(example = "42") @NotNull Long itemId,
-            @Schema(example = "1") @NotNull Integer quantity) {}
+            @Schema(example = "1") @NotNull Integer quantity,
+            @Schema(example = "7", description = "variante (color, modelo…); obligatoria si el producto tiene variedad")
+            Long varianteId) {}
 
     public record Pago(
             @Schema(example = "efectivo", description = "efectivo | debito | credito | prepago | transferencia | "

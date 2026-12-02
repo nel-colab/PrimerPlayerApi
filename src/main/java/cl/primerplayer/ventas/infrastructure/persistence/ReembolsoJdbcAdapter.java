@@ -54,12 +54,12 @@ class ReembolsoJdbcAdapter implements ReembolsoRepositorio {
     @Override
     public List<ItemVenta> itemsDe(long pedidoId) {
         return jdbc.query("""
-                SELECT id, tipo, coalesce(producto_id, evento_id) AS item_id, nombre, cantidad, cantidad_reembolsada,
+                SELECT id, tipo, coalesce(producto_id, evento_id) AS item_id, nombre, cantidad, cantidad_reembolsada, variante_id,
                        precio_unitario
                 FROM pedido_item WHERE pedido_id = ? ORDER BY id
                 """, (rs, n) -> new ItemVenta(rs.getLong("id"), rs.getString("tipo"), rs.getLong("item_id"),
                         rs.getString("nombre"), rs.getInt("cantidad"), rs.getInt("cantidad_reembolsada"),
-                        rs.getLong("precio_unitario")), pedidoId);
+                        rs.getLong("precio_unitario"), rs.getObject("variante_id", Long.class)), pedidoId);
     }
 
     @Override

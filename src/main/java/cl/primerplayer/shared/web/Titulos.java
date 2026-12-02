@@ -34,6 +34,7 @@ public final class Titulos {
             case "slot-taken" -> "Horario ocupado";
             case "request-not-pending" -> "La solicitud ya fue resuelta";
             case "approval-required" -> "Requiere aprobación de un administrador";
+            case "variant-required" -> "Falta elegir la variante";
             case "nothing-to-review" -> "Nada pendiente de aprobación";
             case "order-invalid-state" -> "Cambio de estado del pedido no permitido";
             case "empty" -> "Carrito vacío";

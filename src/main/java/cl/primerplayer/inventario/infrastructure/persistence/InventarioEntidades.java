@@ -79,6 +79,13 @@ class MovimientoStockEntity {
 
     @Column(name = "creado_en", nullable = false)
     private Instant creadoEn;
+
+    @Column(name = "variante_id")
+    private Long varianteId;
+
+    /** Nombre de la variante al leer el kardex ({@code null} = variante única). */
+    @org.hibernate.annotations.Formula("(SELECT v.nombre FROM producto_variante v WHERE v.id = variante_id)")
+    private String varianteNombre;
 }
 
 @Entity

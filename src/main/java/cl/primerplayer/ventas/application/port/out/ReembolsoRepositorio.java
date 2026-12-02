@@ -48,8 +48,9 @@ public interface ReembolsoRepositorio {
 
     record ReembolsoIdempotente(long id, String codigo, String hash) {}
 
+    /** @param varianteId variante vendida ({@code null} en eventos) */
     record ItemVenta(long pedidoItemId, String tipo, long itemId, String nombre, int cantidad, int reembolsada,
-                     long precioUnitario) {
+                     long precioUnitario, Long varianteId) {
 
         public int disponible() {
             return cantidad - reembolsada;

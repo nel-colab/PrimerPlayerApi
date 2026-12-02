@@ -68,6 +68,9 @@ class ProductoEntity {
     @Column(name = "codigo_barras", length = 14)
     private String codigoBarras;
 
+    @Column(name = "etiqueta_variante", length = 30)
+    private String etiquetaVariante;
+
     @Column(name = "limite_por_cliente")
     private Integer limitePorCliente;
 

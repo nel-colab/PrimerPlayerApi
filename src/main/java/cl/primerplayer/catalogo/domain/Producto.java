@@ -7,6 +7,7 @@ import java.util.Objects;
 
 import cl.primerplayer.catalogo.api.CodigoBarrasInmutableException;
 import cl.primerplayer.catalogo.api.DatosProducto;
+import cl.primerplayer.catalogo.api.DatosProducto.DatosVariante;
 import cl.primerplayer.catalogo.api.DatosProducto.ImagenProducto;
 import cl.primerplayer.catalogo.api.EstadoAprobacion;
 import cl.primerplayer.catalogo.api.ProductoNoAprobadoException;
@@ -24,6 +25,9 @@ import cl.primerplayer.shared.api.ValidacionException;
 public final class Producto {
 
     public static final int MAX_IMAGENES = 5;
+    public static final int MAX_VARIANTES = 50;
+    public static final int MAX_NOMBRE_VARIANTE = 80;
+    public static final int MAX_ETIQUETA_VARIANTE = 30;
 
     private final Long id;
     private final DatosProducto datos;
@@ -161,16 +165,63 @@ public final class Producto {
     }
 
     private static DatosProducto conPublicado(DatosProducto d, boolean publicado) {
-        return new DatosProducto(d.nombre(), d.descripcion(), d.precio(), d.categoria(), d.tipo(), d.idioma(),
-                d.marca(), d.plataforma(), d.franquicia(), d.linea(), d.codigoBarras(), d.limitePorCliente(),
-                publicado, d.imagenes());
+        return d.con(publicado, d.imagenes());
     }
 
     private static DatosProducto normalizar(DatosProducto d) {
+        String etiqueta = vacioANull(d.etiquetaVariante());
+        List<DatosVariante> variantes = d.variantes().stream()
+                .map(v -> new DatosVariante(v.id(), etiqueta == null ? null : vacioANull(v.nombre()),
+                        vacioANull(v.codigoBarras()), v.stock()))
+                .toList();
         return new DatosProducto(d.nombre().strip(), vacioANull(d.descripcion()), d.precio(), d.categoria().strip(),
                 vacioANull(d.tipo()), vacioANull(d.idioma()), vacioANull(d.marca()), vacioANull(d.plataforma()),
                 vacioANull(d.franquicia()), vacioANull(d.linea()), vacioANull(d.codigoBarras()),
-                d.limitePorCliente(), d.publicado(), d.imagenes());
+                d.limitePorCliente(), d.publicado(), d.imagenes(), etiqueta, variantes);
+    }
+
+    /**
+     * Variantes: con etiqueta, cada una con nombre (máx. {@value #MAX_NOMBRE_VARIANTE}) distinto dentro del producto;
+     * sin etiqueta, a lo más una (la variante única). Códigos de barras válidos y sin repetir. Vacía = sin cambios.
+     */
+    private static void validarVariantes(DatosProducto d) {
+        List<DatosVariante> vs = d.variantes();
+        if (vs.isEmpty()) {
+            return;
+        }
+        if (d.etiquetaVariante() != null && d.etiquetaVariante().length() > MAX_ETIQUETA_VARIANTE) {
+            throw new ValidacionException("etiquetaVariante",
+                    "La palabra de la variante es de máx. " + MAX_ETIQUETA_VARIANTE + " caracteres.");
+        }
+        if (vs.size() > MAX_VARIANTES) {
+            throw new ValidacionException("variantes", "Máximo " + MAX_VARIANTES + " variantes por producto.");
+        }
+        if (d.etiquetaVariante() == null && vs.size() > 1) {
+            throw new ValidacionException("etiquetaVariante",
+                    "Indica qué distingue a las variantes (por ejemplo Color o Modelo).");
+        }
+        java.util.Set<String> nombres = new java.util.HashSet<>();
+        java.util.Set<String> codigos = new java.util.HashSet<>();
+        for (DatosVariante v : vs) {
+            if (d.etiquetaVariante() != null) {
+                if (v.nombre() == null || v.nombre().length() > MAX_NOMBRE_VARIANTE) {
+                    throw new ValidacionException("variantes", "Cada " + d.etiquetaVariante().toLowerCase(java.util.Locale.ROOT)
+                            + " necesita un nombre (máx. " + MAX_NOMBRE_VARIANTE + " caracteres).");
+                }
+                if (!nombres.add(nombreClave(v.nombre()))) {
+                    throw new ValidacionException("variantes", "«" + v.nombre() + "» está repetido.");
+                }
+            }
+            if (v.codigoBarras() != null) {
+                if (!CodigoBarras.esValido(v.codigoBarras())) {
+                    throw new ValidacionException("variantes", "El código de barras " + v.codigoBarras()
+                            + " no es válido (EAN-8, UPC-A o EAN-13).");
+                }
+                if (!codigos.add(v.codigoBarras())) {
+                    throw new ValidacionException("variantes", "El código " + v.codigoBarras() + " está repetido.");
+                }
+            }
+        }
     }
 
     private static void validar(DatosProducto d) {
@@ -185,6 +236,7 @@ public final class Producto {
                     "Código de barras inválido: debe ser EAN-8, UPC-A o EAN-13 con dígito verificador correcto.");
         }
         validarImagenes(d.imagenes());
+        validarVariantes(d);
     }
 
     private static void validarImagenes(List<ImagenProducto> imagenes) {

@@ -70,10 +70,11 @@ class VentaWebJdbcAdapter implements VentaWebRepositorio {
         for (ItemNuevo i : p.items()) {
             boolean producto = "product".equals(i.tipo());
             jdbc.update("""
-                    INSERT INTO pedido_item (pedido_id, tipo, producto_id, evento_id, nombre, cantidad, precio_unitario)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO pedido_item (pedido_id, tipo, producto_id, evento_id, nombre, cantidad, precio_unitario,
+                                             variante_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """, id, i.tipo(), producto ? i.itemId() : null, producto ? null : i.itemId(), i.nombre(),
-                    i.cantidad(), i.precioUnitario());
+                    i.cantidad(), i.precioUnitario(), producto ? i.varianteId() : null);
         }
         return id;
     }
@@ -105,8 +106,9 @@ class VentaWebJdbcAdapter implements VentaWebRepositorio {
     @Override
     public List<ProductoDelPedido> productosDe(long pedidoId) {
         return jdbc.query("""
-                SELECT producto_id, cantidad FROM pedido_item WHERE pedido_id = ? AND tipo = 'product' ORDER BY id
-                """, (rs, n) -> new ProductoDelPedido(rs.getLong("producto_id"), rs.getInt("cantidad")), pedidoId);
+                SELECT producto_id, cantidad, variante_id FROM pedido_item WHERE pedido_id = ? AND tipo = 'product' ORDER BY id
+                """, (rs, n) -> new ProductoDelPedido(rs.getLong("producto_id"), rs.getInt("cantidad"),
+                        rs.getObject("variante_id", Long.class)), pedidoId);
     }
 
     @Override

@@ -29,7 +29,13 @@ public record Pedido(
     }
 
     /** @param tipo {@code product} o {@code event} */
-    public record Item(String tipo, long itemId, String nombre, int cantidad, long precioUnitario, long subtotal) {
+    /** @param varianteId variante vendida ({@code null} en eventos y en ventas anteriores a las variantes) */
+    public record Item(String tipo, long itemId, String nombre, int cantidad, long precioUnitario, long subtotal,
+                       Long varianteId) {
+
+        public Item(String tipo, long itemId, String nombre, int cantidad, long precioUnitario, long subtotal) {
+            this(tipo, itemId, nombre, cantidad, precioUnitario, subtotal, null);
+        }
 
         public boolean esProducto() {
             return "product".equals(tipo);

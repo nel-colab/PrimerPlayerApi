@@ -150,7 +150,7 @@ class RevisionJdbcAdapter implements RevisionRepositorio {
                 .toList();
         return json.writeValueAsString(new PropuestaJson(d.nombre(), d.descripcion(), d.precio(), d.categoria(),
                 d.tipo(), d.idioma(), d.marca(), d.plataforma(), d.franquicia(), d.linea(), d.codigoBarras(),
-                d.limitePorCliente(), d.publicado(), imagenes));
+                d.limitePorCliente(), d.publicado(), imagenes, d.etiquetaVariante(), d.variantes()));
     }
 
     private DatosProducto deJson(String texto) {
@@ -167,12 +167,13 @@ class RevisionJdbcAdapter implements RevisionRepositorio {
                 .toList();
         return new DatosProducto(p.nombre(), p.descripcion(), p.precio(), p.categoria(), p.tipo(), p.idioma(),
                 p.marca(), p.plataforma(), p.franquicia(), p.linea(), p.codigoBarras(), p.limitePorCliente(),
-                p.publicado(), imagenes);
+                p.publicado(), imagenes, p.etiquetaVariante(), p.variantes());
     }
 
     record PropuestaJson(String nombre, String descripcion, long precio, String categoria, String tipo, String idioma,
                          String marca, String plataforma, String franquicia, String linea, String codigoBarras,
-                         Integer limitePorCliente, boolean publicado, List<ImagenJson> imagenes) {
+                         Integer limitePorCliente, boolean publicado, List<ImagenJson> imagenes,
+                         String etiquetaVariante, List<DatosProducto.DatosVariante> variantes) {
     }
 
     /** Una imagen subida guarda solo su {@code archivoId}: la URL se resuelve al leerla. */

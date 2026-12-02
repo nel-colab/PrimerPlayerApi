@@ -27,5 +27,17 @@ public record ProductoRequest(
                 message = "debe tener 8, 12 o 13 dígitos") String codigoBarras,
         @Schema(example = "4", description = "null = ilimitado") @Min(1) @Max(999) Integer limitePorUsuario,
         @Schema(defaultValue = "false") Boolean publicado,
-        @Size(max = 5) List<@Valid @NotNull ImagenDto> imagenes) {
+        @Size(max = 5) List<@Valid @NotNull ImagenDto> imagenes,
+        @Schema(example = "Color", description = "Qué distingue a las variantes (Color, Pokémon, Edición…); vacío = sin variedad")
+        @Size(max = 30) String etiquetaVariante,
+        @Schema(description = "Variantes en orden; omitir = no cambiarlas") @Size(max = 50)
+        List<@Valid @NotNull VarianteDto> variantes) {
+
+    /** Sin variedad (se mantienen las variantes del producto). */
+    public ProductoRequest(String nombre, String descripcion, Long precio, String categoria, String tipo, String idioma,
+                           String marca, String plataforma, String franquicia, String linea, String codigoBarras,
+                           Integer limitePorUsuario, Boolean publicado, List<ImagenDto> imagenes) {
+        this(nombre, descripcion, precio, categoria, tipo, idioma, marca, plataforma, franquicia, linea, codigoBarras,
+                limitePorUsuario, publicado, imagenes, null, null);
+    }
 }

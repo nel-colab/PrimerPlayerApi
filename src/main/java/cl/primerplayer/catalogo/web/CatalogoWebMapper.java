@@ -14,6 +14,7 @@ import cl.primerplayer.catalogo.web.dto.ProductoPublicoResponse;
 import cl.primerplayer.catalogo.api.DatosProducto.ImagenProducto;
 import cl.primerplayer.catalogo.api.ProductoAdmin;
 import cl.primerplayer.catalogo.web.dto.ImagenDto;
+import cl.primerplayer.catalogo.web.dto.VarianteDto;
 import cl.primerplayer.catalogo.web.dto.ProductoRequest;
 import cl.primerplayer.catalogo.web.dto.ProductoResponse;
 import cl.primerplayer.catalogo.api.RevisionesProductoUseCase.RevisionProducto;
@@ -27,9 +28,28 @@ interface CatalogoWebMapper {
     @Mapping(target = "publicado", expression = "java(Boolean.TRUE.equals(request.publicado()))")
     DatosProducto toDatos(ProductoRequest request);
 
+    default DatosProducto.DatosVariante toVariante(VarianteDto v) {
+        return v == null ? null : new DatosProducto.DatosVariante(v.id(), v.nombre(), v.codigoBarras());
+    }
+
+    default VarianteDto toVarianteDto(DatosProducto.DatosVariante v) {
+        return v == null ? null : new VarianteDto(v.id(), v.nombre(), v.codigoBarras(), v.stock());
+    }
+
+    /** Mantenedor: con código de barras y stock. */
+    default List<VarianteDto> variantesAdmin(List<DatosProducto.DatosVariante> vs) {
+        return vs.stream().map(this::toVarianteDto).toList();
+    }
+
+    /** Vista pública: sin código de barras. */
+    default List<VarianteDto> variantesPublicas(List<DatosProducto.DatosVariante> vs) {
+        return vs.stream().map(v -> new VarianteDto(v.id(), v.nombre(), null, v.stock())).toList();
+    }
+
     @Mapping(target = "limitePorUsuario", source = "limitePorCliente")
     @Mapping(target = "fecha", source = "fechaIngreso")
     @Mapping(target = "oferta", ignore = true)
+    @Mapping(target = "variantes", expression = "java(variantesAdmin(producto.variantes()))")
     @Mapping(target = "imagen", expression = "java(portada(producto.imagenes()))")
     ProductoResponse toResponse(ProductoAdmin producto);
 
@@ -44,6 +64,7 @@ interface CatalogoWebMapper {
     @Mapping(target = "descuento", expression = "java(producto.oferta() == null ? null : producto.oferta().porcentaje())")
     @Mapping(target = "descuentoHasta", expression = "java(producto.oferta() == null ? null : producto.oferta().hasta())")
     @Mapping(target = "imagenes", expression = "java(urlsPortadaPrimero(producto.imagenes()))")
+    @Mapping(target = "variantes", expression = "java(variantesPublicas(producto.variantes()))")
     ProductoPublicoResponse toPublico(ProductoPublico producto);
 
     default CatalogoPaginaResponse toPagina(ResultadoCatalogo resultado) {
@@ -64,7 +85,8 @@ interface CatalogoWebMapper {
     default PropuestaResponse toPropuesta(DatosProducto p) {
         return p == null ? null : new PropuestaResponse(p.nombre(), p.descripcion(), p.precio(), p.categoria(), p.tipo(),
                 p.idioma(), p.marca(), p.plataforma(), p.franquicia(), p.linea(), p.codigoBarras(),
-                p.limitePorCliente(), p.publicado(), portada(p.imagenes()), p.imagenes().stream().map(this::toDto).toList());
+                p.limitePorCliente(), p.publicado(), portada(p.imagenes()), p.imagenes().stream().map(this::toDto).toList(),
+                p.etiquetaVariante(), p.variantes().stream().map(this::toVarianteDto).toList());
     }
 
     /** Nombres de campo como los ve el frontend ({@code limitePorUsuario}, no {@code limitePorCliente}). */
@@ -84,6 +106,11 @@ interface CatalogoWebMapper {
         if (!java.util.Objects.equals(a.limitePorCliente(), p.limitePorCliente())) c.add("limitePorUsuario");
         if (a.publicado() != p.publicado()) c.add("publicado");
         if (!clavesImagenes(a.imagenes()).equals(clavesImagenes(p.imagenes()))) c.add("imagenes");
+        if (!p.variantes().isEmpty() && (!java.util.Objects.equals(a.etiquetaVariante(), p.etiquetaVariante())
+                || !a.variantes().stream().map(v -> v.id() + "|" + v.nombre() + "|" + v.codigoBarras()).toList()
+                        .equals(p.variantes().stream().map(v -> v.id() + "|" + v.nombre() + "|" + v.codigoBarras()).toList()))) {
+            c.add("variantes");
+        }
         return c;
     }
 

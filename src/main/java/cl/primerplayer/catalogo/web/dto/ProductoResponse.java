@@ -33,7 +33,9 @@ public record ProductoResponse(
         boolean cambioPendiente,
         int version,
         Instant actualizadoEn,
-        @Schema(description = "Descuento vigente (precio sigue siendo el normal); null si no hay") Oferta oferta) {
+        @Schema(description = "Descuento vigente (precio sigue siendo el normal); null si no hay") Oferta oferta,
+        @Schema(description = "Qué distingue a las variantes; null = sin variedad") String etiquetaVariante,
+        @Schema(description = "Variantes con su stock (sin variedad: una, sin nombre)") List<VarianteDto> variantes) {
 
     /** Descuento vigente: el POS cobra {@code oferta.precio}. */
     public record Oferta(int porcentaje, long precio, Instant hasta) {}
@@ -43,6 +45,6 @@ public record ProductoResponse(
         return o == null ? r : new ProductoResponse(r.id, r.nombre, r.descripcion, r.precio, r.categoria, r.tipo,
                 r.idioma, r.marca, r.plataforma, r.franquicia, r.linea, r.codigoBarras, r.limitePorUsuario, r.stock,
                 r.fecha, r.publicado, r.imagen, r.imagenes, r.aprobacion, r.cambioPendiente, r.version, r.actualizadoEn,
-                new Oferta(o.porcentaje(), o.precioOferta(), o.hasta()));
+                new Oferta(o.porcentaje(), o.precioOferta(), o.hasta()), r.etiquetaVariante, r.variantes);
     }
 }

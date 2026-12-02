@@ -11,6 +11,7 @@ public interface ConsultarKardexUseCase {
     Pagina<Movimiento> movimientos(long productoId, int page, int size);
 
     /** {@code cantidad} negativa = salida. */
+    /** @param stockResultante stock de la variante tras el movimiento; @param varianteNombre {@code null} = variante única */
     record Movimiento(long id, TipoMovimiento tipo, int cantidad, int stockResultante, String referencia,
-                      String motivo, Long usuarioId, Instant creadoEn) {}
+                      String motivo, Long usuarioId, Instant creadoEn, Long varianteId, String varianteNombre) {}
 }
