@@ -29,11 +29,18 @@ interface CatalogoWebMapper {
     DatosProducto toDatos(ProductoRequest request);
 
     default DatosProducto.DatosVariante toVariante(VarianteDto v) {
-        return v == null ? null : new DatosProducto.DatosVariante(v.id(), v.nombre(), v.codigoBarras());
+        if (v == null) {
+            return null;
+        }
+        ImagenProducto imagen = v.imagenArchivoId() != null || (v.imagen() != null && !v.imagen().isBlank())
+                ? new ImagenProducto(v.imagenArchivoId() != null ? null : v.imagen(), false, v.imagenArchivoId())
+                : null;
+        return new DatosProducto.DatosVariante(v.id(), v.nombre(), v.codigoBarras(), 0, imagen);
     }
 
     default VarianteDto toVarianteDto(DatosProducto.DatosVariante v) {
-        return v == null ? null : new VarianteDto(v.id(), v.nombre(), v.codigoBarras(), v.stock());
+        return v == null ? null : new VarianteDto(v.id(), v.nombre(), v.codigoBarras(), v.stock(),
+                v.imagen() == null ? null : v.imagen().url(), v.imagen() == null ? null : v.imagen().archivoId());
     }
 
     /** Mantenedor: con código de barras y stock. */
@@ -43,7 +50,8 @@ interface CatalogoWebMapper {
 
     /** Vista pública: sin código de barras. */
     default List<VarianteDto> variantesPublicas(List<DatosProducto.DatosVariante> vs) {
-        return vs.stream().map(v -> new VarianteDto(v.id(), v.nombre(), null, v.stock())).toList();
+        return vs.stream().map(v -> new VarianteDto(v.id(), v.nombre(), null, v.stock(),
+                v.imagen() == null ? null : v.imagen().url(), null)).toList();
     }
 
     @Mapping(target = "limitePorUsuario", source = "limitePorCliente")
@@ -107,11 +115,18 @@ interface CatalogoWebMapper {
         if (a.publicado() != p.publicado()) c.add("publicado");
         if (!clavesImagenes(a.imagenes()).equals(clavesImagenes(p.imagenes()))) c.add("imagenes");
         if (!p.variantes().isEmpty() && (!java.util.Objects.equals(a.etiquetaVariante(), p.etiquetaVariante())
-                || !a.variantes().stream().map(v -> v.id() + "|" + v.nombre() + "|" + v.codigoBarras()).toList()
-                        .equals(p.variantes().stream().map(v -> v.id() + "|" + v.nombre() + "|" + v.codigoBarras()).toList()))) {
+                || !a.variantes().stream().map(this::claveVariante).toList()
+                        .equals(p.variantes().stream().map(this::claveVariante).toList()))) {
             c.add("variantes");
         }
         return c;
+    }
+
+    /** Id, nombre, código y foto (un archivo subido por su id: al leerlo trae la URL resuelta). */
+    default String claveVariante(DatosProducto.DatosVariante v) {
+        ImagenProducto i = v.imagen();
+        String foto = i == null ? "" : i.archivoId() != null ? "archivo:" + i.archivoId() : "url:" + i.url();
+        return v.id() + "|" + v.nombre() + "|" + v.codigoBarras() + "|" + foto;
     }
 
     default List<String> clavesImagenes(List<ImagenProducto> imagenes) {

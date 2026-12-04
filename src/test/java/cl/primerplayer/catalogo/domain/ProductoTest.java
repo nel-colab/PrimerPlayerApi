@@ -127,17 +127,20 @@ class ProductoTest {
     // ---------- imágenes ----------
 
     @Test
-    void imagenes_exactamenteUnaPortadaMaximoCincoYSoloHttps() {
+    void imagenes_exactamenteUnaPortadaMaximoDiezYSoloHttps() {
         var ok = new ImagenProducto("https://cdn.test/a.webp", true);
         var otra = new ImagenProducto("https://cdn.test/b.webp", false);
         Producto.crear(datos(null, null, List.of(ok, otra)), LocalDate.now(), AHORA, false);
+        var diez = new java.util.ArrayList<>(java.util.Collections.nCopies(9, otra));
+        diez.addFirst(ok);
+        Producto.crear(datos(null, null, diez), LocalDate.now(), AHORA, false);
+        diez.add(otra);   // 11
 
         assertThatThrownBy(() -> Producto.crear(datos(null, null, List.of(otra)), LocalDate.now(), AHORA, false))
                 .isInstanceOf(ValidacionException.class);
         assertThatThrownBy(() -> Producto.crear(datos(null, null, List.of(ok, ok)), LocalDate.now(), AHORA, false))
                 .isInstanceOf(ValidacionException.class);
-        assertThatThrownBy(() -> Producto.crear(datos(null, null,
-                List.of(ok, otra, otra, otra, otra, otra)), LocalDate.now(), AHORA, false))
+        assertThatThrownBy(() -> Producto.crear(datos(null, null, diez), LocalDate.now(), AHORA, false))
                 .isInstanceOf(ValidacionException.class);
         assertThatThrownBy(() -> Producto.crear(datos(null, null,
                 List.of(new ImagenProducto("http://cdn.test/a.webp", true))), LocalDate.now(), AHORA, false))

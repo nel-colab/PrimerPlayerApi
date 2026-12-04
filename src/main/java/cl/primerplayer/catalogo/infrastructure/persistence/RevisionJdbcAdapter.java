@@ -148,9 +148,15 @@ class RevisionJdbcAdapter implements RevisionRepositorio {
         List<ImagenJson> imagenes = d.imagenes().stream()
                 .map(i -> new ImagenJson(i.archivoId() == null ? i.url() : null, i.portada(), i.archivoId()))
                 .toList();
+        // La foto subida de una variante también se guarda solo por su archivoId
+        List<DatosProducto.DatosVariante> variantes = d.variantes().stream()
+                .map(v -> v.imagen() == null || v.imagen().archivoId() == null ? v
+                        : new DatosProducto.DatosVariante(v.id(), v.nombre(), v.codigoBarras(), v.stock(),
+                                new ImagenProducto(null, false, v.imagen().archivoId())))
+                .toList();
         return json.writeValueAsString(new PropuestaJson(d.nombre(), d.descripcion(), d.precio(), d.categoria(),
                 d.tipo(), d.idioma(), d.marca(), d.plataforma(), d.franquicia(), d.linea(), d.codigoBarras(),
-                d.limitePorCliente(), d.publicado(), imagenes, d.etiquetaVariante(), d.variantes()));
+                d.limitePorCliente(), d.publicado(), imagenes, d.etiquetaVariante(), variantes));
     }
 
     private DatosProducto deJson(String texto) {
@@ -159,15 +165,23 @@ class RevisionJdbcAdapter implements RevisionRepositorio {
         }
         PropuestaJson p = json.readValue(texto, PropuestaJson.class);
         List<ImagenJson> guardadas = p.imagenes() == null ? List.of() : p.imagenes();
-        Map<UUID, String> urls = media.urlsPublicas(
-                guardadas.stream().map(ImagenJson::archivoId).filter(Objects::nonNull).distinct().toList());
+        List<DatosProducto.DatosVariante> guardadasV = p.variantes() == null ? List.of() : p.variantes();
+        Map<UUID, String> urls = media.urlsPublicas(java.util.stream.Stream.concat(
+                        guardadas.stream().map(ImagenJson::archivoId),
+                        guardadasV.stream().map(v -> v.imagen() == null ? null : v.imagen().archivoId()))
+                .filter(Objects::nonNull).distinct().toList());
+        List<DatosProducto.DatosVariante> variantes = guardadasV.stream()
+                .map(v -> v.imagen() == null || v.imagen().archivoId() == null ? v
+                        : new DatosProducto.DatosVariante(v.id(), v.nombre(), v.codigoBarras(), v.stock(),
+                                new ImagenProducto(urls.get(v.imagen().archivoId()), false, v.imagen().archivoId())))
+                .toList();
         List<ImagenProducto> imagenes = guardadas.stream()
                 .map(i -> new ImagenProducto(i.archivoId() == null ? i.url() : urls.get(i.archivoId()), i.portada(),
                         i.archivoId()))
                 .toList();
         return new DatosProducto(p.nombre(), p.descripcion(), p.precio(), p.categoria(), p.tipo(), p.idioma(),
                 p.marca(), p.plataforma(), p.franquicia(), p.linea(), p.codigoBarras(), p.limitePorCliente(),
-                p.publicado(), imagenes, p.etiquetaVariante(), p.variantes());
+                p.publicado(), imagenes, p.etiquetaVariante(), variantes);
     }
 
     record PropuestaJson(String nombre, String descripcion, long precio, String categoria, String tipo, String idioma,
