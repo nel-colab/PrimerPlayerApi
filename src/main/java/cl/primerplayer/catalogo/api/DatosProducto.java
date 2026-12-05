@@ -67,11 +67,17 @@ public record DatosProducto(
      * @param nombre       {@code null} solo en la variante única de un producto sin variedad
      * @param codigoBarras opcional: código propio de la variante (si no, se usa el del producto)
      * @param stock        solo lectura (lo escribe {@code inventario}); se ignora al guardar
+     * @param imagen       foto opcional de la variante (archivo subido o URL https; {@code portada} no aplica): se
+     *                     muestra como imagen principal cuando el cliente elige esta variante
      */
-    public record DatosVariante(Long id, String nombre, String codigoBarras, int stock) {
+    public record DatosVariante(Long id, String nombre, String codigoBarras, int stock, ImagenProducto imagen) {
+
+        public DatosVariante(Long id, String nombre, String codigoBarras, int stock) {
+            this(id, nombre, codigoBarras, stock, null);
+        }
 
         public DatosVariante(Long id, String nombre, String codigoBarras) {
-            this(id, nombre, codigoBarras, 0);
+            this(id, nombre, codigoBarras, 0, null);
         }
     }
 }

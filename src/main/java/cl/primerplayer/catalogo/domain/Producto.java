@@ -24,7 +24,7 @@ import cl.primerplayer.shared.api.ValidacionException;
  */
 public final class Producto {
 
-    public static final int MAX_IMAGENES = 5;
+    public static final int MAX_IMAGENES = 10;
     public static final int MAX_VARIANTES = 50;
     public static final int MAX_NOMBRE_VARIANTE = 80;
     public static final int MAX_ETIQUETA_VARIANTE = 30;
@@ -172,7 +172,7 @@ public final class Producto {
         String etiqueta = vacioANull(d.etiquetaVariante());
         List<DatosVariante> variantes = d.variantes().stream()
                 .map(v -> new DatosVariante(v.id(), etiqueta == null ? null : vacioANull(v.nombre()),
-                        vacioANull(v.codigoBarras()), v.stock()))
+                        vacioANull(v.codigoBarras()), v.stock(), imagenVariante(v.imagen())))
                 .toList();
         return new DatosProducto(d.nombre().strip(), vacioANull(d.descripcion()), d.precio(), d.categoria().strip(),
                 vacioANull(d.tipo()), vacioANull(d.idioma()), vacioANull(d.marca()), vacioANull(d.plataforma()),
@@ -211,6 +211,11 @@ public final class Producto {
                 if (!nombres.add(nombreClave(v.nombre()))) {
                     throw new ValidacionException("variantes", "«" + v.nombre() + "» está repetido.");
                 }
+            }
+            ImagenProducto img = v.imagen();
+            if (img != null && img.archivoId() == null && (!img.url().startsWith("https://") || img.url().length() > 500)) {
+                throw new ValidacionException("variantes",
+                        "La foto de cada variante debe ser un archivo subido o una URL https:// de hasta 500 caracteres.");
             }
             if (v.codigoBarras() != null) {
                 if (!CodigoBarras.esValido(v.codigoBarras())) {
@@ -260,6 +265,15 @@ public final class Producto {
                         "Cada imagen debe ser un archivo subido o una URL https:// de hasta 500 caracteres.");
             }
         }
+    }
+
+    /** Sin archivo ni URL = sin foto. La portada no aplica a la foto de una variante. */
+    private static ImagenProducto imagenVariante(ImagenProducto img) {
+        if (img == null || (img.archivoId() == null && vacioANull(img.url()) == null)) {
+            return null;
+        }
+        return img.archivoId() != null ? new ImagenProducto(null, false, img.archivoId())
+                : new ImagenProducto(img.url().strip(), false);
     }
 
     private static String vacioANull(String s) {

@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -14,33 +15,51 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import cl.primerplayer.catalogo.api.DatosProducto.DatosVariante;
+import cl.primerplayer.catalogo.api.DatosProducto.ImagenProducto;
+import cl.primerplayer.media.api.ArchivosUseCase;
 import cl.primerplayer.shared.api.ValidacionException;
 import lombok.RequiredArgsConstructor;
 
 /**
  * Variantes de producto ({@code producto_variante}). Catálogo escribe nombre, código y orden; el stock lo escribe solo
- * {@code inventario} (aquí se lee). Toda variante nace con stock 0.
+ * {@code inventario} (aquí se lee). Toda variante nace con stock 0. Cada variante puede tener una foto (archivo subido o
+ * URL https externa).
  */
 @Component
 @RequiredArgsConstructor
 class VariantesJdbc {
 
     private final JdbcTemplate jdbc;
+    private final ArchivosUseCase media;
 
-    /** Variantes activas de cada producto, por orden. */
+    /** Variantes activas de cada producto, por orden, con la URL de su foto resuelta (una consulta a media). */
     Map<Long, List<DatosVariante>> activas(Collection<Long> productoIds) {
         Map<Long, List<DatosVariante>> r = new HashMap<>();
         if (productoIds.isEmpty()) {
             return r;
         }
         jdbc.query("""
-                SELECT id, producto_id, nombre, codigo_barras, stock FROM producto_variante
+                SELECT id, producto_id, nombre, codigo_barras, stock, imagen_archivo_id, imagen_url
+                FROM producto_variante
                 WHERE producto_id = ANY(?) AND eliminado_en IS NULL ORDER BY producto_id, orden, id""",
                 rs -> {
+                    UUID archivo = rs.getObject("imagen_archivo_id", UUID.class);
+                    String url = rs.getString("imagen_url");
+                    ImagenProducto imagen = archivo == null && url == null ? null : new ImagenProducto(url, false, archivo);
                     r.computeIfAbsent(rs.getLong("producto_id"), k -> new ArrayList<>())
                             .add(new DatosVariante(rs.getLong("id"), rs.getString("nombre"),
-                                    rs.getString("codigo_barras"), rs.getInt("stock")));
+                                    rs.getString("codigo_barras"), rs.getInt("stock"), imagen));
                 }, (Object) productoIds.toArray(Long[]::new));
+        List<UUID> archivos = r.values().stream().flatMap(List::stream).map(DatosVariante::imagen)
+                .filter(i -> i != null && i.archivoId() != null).map(ImagenProducto::archivoId).distinct().toList();
+        if (archivos.isEmpty()) {
+            return r;
+        }
+        Map<UUID, String> urls = media.urlsPublicas(archivos);
+        r.replaceAll((id, vs) -> vs.stream().map(v -> v.imagen() == null || v.imagen().archivoId() == null ? v
+                : new DatosVariante(v.id(), v.nombre(), v.codigoBarras(), v.stock(),
+                        new ImagenProducto(urls.get(v.imagen().archivoId()), false, v.imagen().archivoId())))
+                .toList());
         return r;
     }
 
@@ -87,11 +106,14 @@ class VariantesJdbc {
             for (DatosVariante v : deseadas) {
                 if (v.id() != null) {
                     jdbc.update("""
-                            UPDATE producto_variante SET nombre = ?, codigo_barras = ?, orden = ?, actualizado_en = now()
-                            WHERE id = ?""", v.nombre(), v.codigoBarras(), orden, v.id());
+                            UPDATE producto_variante SET nombre = ?, codigo_barras = ?, orden = ?, imagen_archivo_id = ?,
+                              imagen_url = ?, actualizado_en = now()
+                            WHERE id = ?""", v.nombre(), v.codigoBarras(), orden, archivo(v), url(v), v.id());
                 } else {
-                    jdbc.update("INSERT INTO producto_variante (producto_id, nombre, codigo_barras, orden) VALUES (?, ?, ?, ?)",
-                            productoId, v.nombre(), v.codigoBarras(), orden);
+                    jdbc.update("""
+                            INSERT INTO producto_variante (producto_id, nombre, codigo_barras, orden, imagen_archivo_id, imagen_url)
+                            VALUES (?, ?, ?, ?, ?, ?)""",
+                            productoId, v.nombre(), v.codigoBarras(), orden, archivo(v), url(v));
                 }
                 orden++;
             }
@@ -105,5 +127,14 @@ class VariantesJdbc {
             }
             throw ex;
         }
+    }
+
+    private static UUID archivo(DatosVariante v) {
+        return v.imagen() == null ? null : v.imagen().archivoId();
+    }
+
+    /** La URL solo se guarda si es externa: la de un archivo subido se resuelve al leer. */
+    private static String url(DatosVariante v) {
+        return v.imagen() == null || v.imagen().archivoId() != null ? null : v.imagen().url();
     }
 }

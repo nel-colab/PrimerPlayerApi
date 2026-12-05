@@ -37,6 +37,11 @@ class ReferenciasProducto {
                 throw new ValidacionException("imagenes", "La imagen subida no existe o no es una imagen pública.");
             }
         }
+        for (var v : datos.variantes()) {
+            if (v.imagen() != null && v.imagen().archivoId() != null && !media.esImagenPublica(v.imagen().archivoId())) {
+                throw new ValidacionException("variantes", "La foto de una variante no existe o no es una imagen pública.");
+            }
+        }
         if (vacio(datos.tipo())) {
             return datos;
         }

@@ -50,12 +50,21 @@ final class ProductosAdmin {
     }
 
     private static List<String> clavesVariantes(DatosProducto d) {
-        return d.variantes().stream().map(v -> v.id() + "|" + v.nombre() + "|" + v.codigoBarras()).toList();
+        return d.variantes().stream()
+                .map(v -> v.id() + "|" + v.nombre() + "|" + v.codigoBarras() + "|" + claveImagen(v.imagen()))
+                .toList();
+    }
+
+    private static String claveImagen(ImagenProducto i) {
+        if (i == null) {
+            return "";
+        }
+        return i.archivoId() != null ? "archivo:" + i.archivoId() : "url:" + i.url();
     }
 
     private static List<String> claves(List<ImagenProducto> imagenes) {
         return imagenes.stream()
-                .map(i -> (i.archivoId() != null ? "archivo:" + i.archivoId() : "url:" + i.url()) + ":" + i.portada())
+                .map(i -> claveImagen(i) + ":" + i.portada())
                 .toList();
     }
 }

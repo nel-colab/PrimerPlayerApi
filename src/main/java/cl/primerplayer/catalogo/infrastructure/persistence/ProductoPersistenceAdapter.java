@@ -113,8 +113,9 @@ class ProductoPersistenceAdapter implements ProductoRepositorio {
 
     /** La base crea la variante única al insertar; aquí se aplican las variantes pedidas (vacía = sin cambios). */
     private void sincronizarVariantes(long productoId, DatosProducto d) {
-        boolean soloUnica = d.variantes().size() == 1 && d.variantes().getFirst().id() == null
-                && d.variantes().getFirst().nombre() == null && d.variantes().getFirst().codigoBarras() == null;
+        var primera = d.variantes().isEmpty() ? null : d.variantes().getFirst();
+        boolean soloUnica = d.variantes().size() == 1 && primera.id() == null && primera.nombre() == null
+                && primera.codigoBarras() == null && primera.imagen() == null;
         if (!d.variantes().isEmpty() && !soloUnica) {
             variantes.sincronizar(productoId, d.variantes());
         }
