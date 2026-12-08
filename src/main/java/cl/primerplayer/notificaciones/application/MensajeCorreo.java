@@ -3,12 +3,14 @@ package cl.primerplayer.notificaciones.application;
 import java.util.List;
 import java.util.Objects;
 
+import cl.primerplayer.shared.api.Marca;
+
 /**
  * Contenido de un correo, independiente del formato: la plantilla HTML con la marca (logo incrustado, centrado) y la
  * versión de texto plano salen de aquí. Regla de la tienda: <b>ningún correo lleva URLs, enlaces ni botones</b>; lo
  * que la persona debe hacer se explica con texto (y, si hace falta, con un código para escribir en la web).
  *
- * @param asunto       asunto (sin el sufijo de la marca: lo agrega {@link #asuntoCompleto()})
+ * @param asunto       asunto (sin el sufijo de la marca: lo agrega {@link #asuntoCompleto(Marca)})
  * @param preencabezado texto corto que el cliente de correo muestra junto al asunto en la bandeja
  * @param titulo       título grande centrado
  * @param saludo       "Hola Ana:" (o {@code null})
@@ -29,8 +31,6 @@ public record MensajeCorreo(
         List<String> pasos,
         String nota) {
 
-    public static final String MARCA = "Primer Player";
-
     public MensajeCorreo {
         Objects.requireNonNull(asunto);
         Objects.requireNonNull(titulo);
@@ -50,12 +50,12 @@ public record MensajeCorreo(
 
     public record Detalle(String etiqueta, String valor) {}
 
-    public String asuntoCompleto() {
-        return asunto + " · " + MARCA;
+    public String asuntoCompleto(Marca marca) {
+        return asunto + " · " + marca.nombre();
     }
 
     /** Versión de texto plano (clientes sin HTML y filtros de spam): mismo contenido, sin URLs. */
-    public String textoPlano() {
+    public String textoPlano(Marca marca) {
         StringBuilder t = new StringBuilder();
         t.append(titulo.toUpperCase(java.util.Locale.ROOT)).append("\n\n");
         if (saludo != null) {
@@ -82,7 +82,7 @@ public record MensajeCorreo(
         if (nota != null) {
             t.append(nota).append("\n\n");
         }
-        t.append("— ").append(MARCA).append(", San Bernardo\n");
+        t.append("— ").append(marca.nombre()).append(", ").append(marca.ciudad()).append('\n');
         t.append("Este es un correo automático: no es necesario responderlo.\n");
         return t.toString();
     }

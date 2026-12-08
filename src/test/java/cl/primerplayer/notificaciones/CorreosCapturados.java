@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Primary;
 
 import cl.primerplayer.notificaciones.application.MensajeCorreo;
 import cl.primerplayer.notificaciones.application.port.out.EnvioCorreo;
+import cl.primerplayer.shared.api.Marca;
 
 /** Correo simulado: guarda lo que se habría enviado. */
 public class CorreosCapturados implements EnvioCorreo {
@@ -20,7 +21,8 @@ public class CorreosCapturados implements EnvioCorreo {
 
     @Override
     public void enviar(String para, MensajeCorreo mensaje) {
-        enviados.add(new Correo(para, mensaje.asuntoCompleto(), mensaje.textoPlano(), mensaje));
+        Marca marca = Marca.porDefecto();
+        enviados.add(new Correo(para, mensaje.asuntoCompleto(marca), mensaje.textoPlano(marca), mensaje));
     }
 
     public List<Correo> para(String email) {

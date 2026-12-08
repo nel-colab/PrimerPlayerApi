@@ -38,6 +38,7 @@ class SolicitudesCumpleanosService implements SolicitudesCumpleanosUseCase {
     private final EventosProperties props;
     private final cl.primerplayer.identidad.api.ConsultarUsuarioUseCase usuarios;
     private final Clock clock;
+    private final cl.primerplayer.shared.api.Marca marca;
 
     // ---------- cliente ----------
 
@@ -124,7 +125,7 @@ class SolicitudesCumpleanosService implements SolicitudesCumpleanosUseCase {
                 "La tienda estará cerrada al público de " + desde + " a " + hasta + " hrs por un evento privado.");
         boolean publicado = a.publicado() == null || a.publicado();
         return new DatosEvento(titulo, TipoEvento.CUMPLEANOS, s.bloque().inicio(), s.bloque().fin(),
-                props.lugarPorDefecto(), 0, null, null, descripcion, a.consideraciones(), null, publicado);
+                lugar(), 0, null, null, descripcion, a.consideraciones(), null, publicado);
     }
 
     private static String texto(String valor, String porDefecto) {
@@ -139,5 +140,10 @@ class SolicitudesCumpleanosService implements SolicitudesCumpleanosUseCase {
         return new SolicitudVista(s.id(), s.clienteId(), s.bloque().inicio(), s.bloque().fin(), s.festejado(),
                 s.invitados(), s.telefono(), s.comentario(), s.estado(), s.motivoRechazo(), s.eventoId(),
                 s.resueltaEn(), s.creadoEn());
+    }
+
+    /** Lugar de los cumpleaños: el configurado en {@code pp.eventos.lugar-por-defecto} o, si no hay, la dirección de la tienda. */
+    private String lugar() {
+        return props.lugarPorDefecto().isBlank() ? marca.direccion() : props.lugarPorDefecto();
     }
 }

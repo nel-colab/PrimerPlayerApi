@@ -10,6 +10,8 @@ RUN chmod +x mvnw
 # Dependencias en una capa aparte (y en caché de BuildKit): solo se descargan de nuevo si cambia el pom.
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q dependency:go-offline
 COPY src/ src/
+# Dataset del modo demo (plantilla): el pom lo empaqueta en classpath:demo/
+COPY scripts/db/02-poblar-base.sql scripts/db/
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q -DskipTests package \
  && java -Djarmode=tools -jar target/primer-player-api-*.jar extract --layers --launcher --destination /app
 

@@ -1,0 +1,95 @@
+# Manifiesto de plantilla para la plataforma Runagard.
+# Runagard lo lee para mostrar la plantilla, armar el formulario de cada sitio y generar el paquete de instalación
+# (docker-compose.yml + Caddyfile + install.sh de esta carpeta, más un .env con estos valores).
+id: primer-player
+nombre: Tienda de cultura pop y TCG
+descripcion: >-
+  Tienda en línea con catálogo, carrito y pago Webpay, agenda de eventos y torneos, cumpleaños, arriendo de
+  consolas, venta en mostrador (POS), control de stock, cierre de caja, estadísticas y aprobación de contenido.
+version: 1.0.0
+categoria: WEB
+
+# Imágenes en GitHub Container Registry. {registro} = ghcr.io (o un registro local para pruebas) y {owner} = la
+# cuenta de GitHub configurada en Runagard.
+imagenes:
+  api: "{registro}/{owner}/pp-api"
+  front: "{registro}/{owner}/pp-front"
+
+archivos:
+  - docker-compose.yml
+  - Caddyfile
+  - install.sh
+
+# Servidor mínimo recomendado para una tienda (sin la demo de otras plantillas en el mismo VPS)
+servidor:
+  memoriaMinimaMb: 3072
+  disco: 20 GB
+
+demo:
+  password: Demo2026!
+  dominioCorreos: demo.local
+  cuentas:
+    - { rol: Administrador, email: admin@demo.local, puede: "Todo: usuarios, reportes, aprobaciones, configuración" }
+    - { rol: Vendedor, email: vendedor@demo.local, puede: "Stock, pedidos, mostrador (POS), caja y eventos" }
+    - { rol: Diseñador, email: disenador@demo.local, puede: "Banners, paneles del inicio y eventos (con aprobación)" }
+    - { rol: Cliente, email: cliente@demo.local, puede: "Comprar, inscribirse a eventos, pedir cumpleaños" }
+  # Marca neutra de la demo (no la de Primer Player) y logos grises incluidos en las imágenes.
+  # Si el sitio demo trae sus propios datos de marca, esos tienen prioridad.
+  marca:
+    PP_MARCA_NOMBRE: Tienda Demo
+    PP_MARCA_ESLOGAN: Plantilla de demostración
+    PP_MARCA_DIRECCION: Av. Siempre Viva 742, Santiago
+    PP_MARCA_CIUDAD: Santiago
+    PP_MARCA_REGION: Región Metropolitana
+    PP_MARCA_WHATSAPP_URL: ""
+    PP_MARCA_INSTAGRAM_URL: ""
+    PP_MARCA_TIKTOK_URL: ""
+    PP_MARCA_LOGO_URL: /images/demo/logo-90x60.png
+    PP_MARCA_LOGO_LETRAS_URL: /images/demo/logo-letras-212x41.png
+    PP_MARCA_LOGO_CORREO: classpath:demo/logo-correo-110x73.png
+    PP_MARCA_LOGO_LETRAS_CORREO: classpath:demo/logo-letras-correo-220x42.png
+
+imagenesRecomendadas:
+  - { lugar: Banners del carrusel, ancho: 1600, alto: 500, formato: "JPG o WebP" }
+  - { lugar: Paneles del inicio, ancho: 600, alto: 800, formato: "PNG con fondo transparente" }
+  - { lugar: Fotos de productos, ancho: 800, alto: 800, formato: "JPG o WebP, cuadradas" }
+  - { lugar: Eventos, ancho: 1200, alto: 600, formato: "JPG o WebP" }
+  - { lugar: Logo (isotipo), ancho: 90, alto: 60, formato: "PNG transparente" }
+  - { lugar: Logo con el nombre, ancho: 212, alto: 41, formato: "PNG transparente" }
+
+# Datos que se piden al crear el sitio. tipo: texto | url | email | color | secreto | seleccion
+variables:
+  - { clave: PP_MARCA_NOMBRE, etiqueta: Nombre de la tienda, tipo: texto, obligatorio: true, maximo: 60 }
+  - { clave: PP_MARCA_ESLOGAN, etiqueta: Rubro o eslogan (pie de los correos), tipo: texto, maximo: 80 }
+  - { clave: PP_MARCA_DIRECCION, etiqueta: Dirección de retiro, tipo: texto, obligatorio: true, maximo: 160 }
+  - { clave: PP_MARCA_CIUDAD, etiqueta: Ciudad o comuna, tipo: texto, obligatorio: true, maximo: 60 }
+  - { clave: PP_MARCA_REGION, etiqueta: Región, tipo: texto, obligatorio: true, maximo: 60, porDefecto: Región Metropolitana }
+  - { clave: PP_MARCA_WHATSAPP_URL, etiqueta: Enlace de WhatsApp, tipo: url }
+  - { clave: PP_MARCA_INSTAGRAM_URL, etiqueta: Instagram, tipo: url }
+  - { clave: PP_MARCA_TIKTOK_URL, etiqueta: TikTok, tipo: url }
+  - { clave: PP_MARCA_COLOR_PRIMARIO, etiqueta: Color principal, tipo: color, porDefecto: "#7b1fe0" }
+  - { clave: PP_MARCA_COLOR_ACENTO, etiqueta: Color de acento (correos), tipo: color, porDefecto: "#c9a227" }
+  - { clave: PP_MARCA_LOGO_URL, etiqueta: Logo (URL https), tipo: url }
+  - { clave: PP_MARCA_LOGO_LETRAS_URL, etiqueta: Logo con el nombre (URL https), tipo: url }
+  - { clave: PP_ADMIN_INICIAL_EMAIL, etiqueta: Correo del administrador de la tienda, tipo: email, obligatorio: true }
+  - { clave: PP_MAIL_REMITENTE, etiqueta: Remitente de los correos, tipo: texto, ayuda: "Tienda <no-responder@tienda.cl>" }
+  - { clave: SPRING_MAIL_HOST, etiqueta: Servidor SMTP, tipo: texto, porDefecto: smtp-relay.brevo.com }
+  - { clave: SPRING_MAIL_USERNAME, etiqueta: Usuario SMTP, tipo: texto }
+  - { clave: SPRING_MAIL_PASSWORD, etiqueta: Clave SMTP, tipo: secreto }
+  - { clave: PP_WEBPAY_AMBIENTE, etiqueta: Webpay, tipo: seleccion, opciones: [integracion, produccion], porDefecto: integracion }
+  - { clave: PP_WEBPAY_CODIGO_COMERCIO, etiqueta: Código de comercio Webpay, tipo: texto }
+  - { clave: PP_WEBPAY_API_KEY, etiqueta: API key Webpay, tipo: secreto }
+  - { clave: PP_AUTH_GOOGLE_CLIENT_ID, etiqueta: Client ID de Google (opcional), tipo: texto }
+
+# Claves que la plataforma genera al crear el sitio (nunca se piden ni se muestran en el formulario)
+secretos:
+  - { clave: POSTGRES_PASSWORD, tipo: alfanumerico, largo: 32 }
+  - { clave: MINIO_ROOT_PASSWORD, tipo: alfanumerico, largo: 32 }
+  - { clave: PP_AUTH_JWT_SECRETO, tipo: base64, bytes: 48 }
+  - { clave: PP_ADMIN_INICIAL_PASSWORD, tipo: alfanumerico, largo: 20 }
+
+# Valores fijos de esta plantilla
+fijos:
+  POSTGRES_DB: tienda
+  POSTGRES_USER: tienda
+  MINIO_ROOT_USER: tienda

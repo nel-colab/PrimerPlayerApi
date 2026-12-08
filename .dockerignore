@@ -10,3 +10,5 @@ scripts/
 *.md
 .env
 **/.env
+# Dataset del modo demo (plantilla): lo empaqueta el pom en classpath:demo/
+!scripts/db/02-poblar-base.sql

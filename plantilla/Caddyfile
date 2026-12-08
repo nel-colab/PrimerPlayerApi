@@ -1,0 +1,44 @@
+# Tienda desde la plantilla: HTTPS automático (Let's Encrypt) para el sitio y las imágenes.
+# SITIO_DIRECCION y MEDIA_DIRECCION vienen de .env:
+#   producción:  tienda.cl            y  media.tienda.cl          (certificado automático)
+#   pruebas:     http://tienda.localhost  y  http://media.tienda.localhost   (sin TLS)
+
+# Quién puede mostrar el sitio dentro de un iframe (FRAME_ANCESTORS en .env):
+#   sitio de cliente: 'self' (nadie más);  demo: 'self' https://runagard.cl (vista en vivo del portafolio)
+(seguridad) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "frame-ancestors {$FRAME_ANCESTORS}"
+		-Server
+	}
+}
+
+{$SITIO_DIRECCION} {
+	import seguridad
+	encode zstd gzip
+
+	handle /salud {
+		rewrite * /actuator/health/readiness
+		reverse_proxy api:8081
+	}
+
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		reverse_proxy front:4000
+	}
+}
+
+# Imágenes públicas (MinIO): solo lectura.
+{$MEDIA_DIRECCION} {
+	import seguridad
+	@escritura not method GET HEAD
+	respond @escritura 405
+	@metricas path /minio/*
+	respond @metricas 404
+	reverse_proxy minio:9000
+}

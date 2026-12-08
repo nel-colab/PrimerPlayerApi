@@ -14,7 +14,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties("pp.eventos")
 public record EventosProperties(
         @DefaultValue("3h") Duration duracionEstimada,
-        @DefaultValue("Av. Portales Ote. 1126, San Bernardo") String lugarPorDefecto,
+        /** Vacío = la dirección de la tienda ({@code pp.marca.direccion}). */
+        @DefaultValue("") String lugarPorDefecto,
         @DefaultValue Cumpleanos cumpleanos) {
 
     public record Cumpleanos(

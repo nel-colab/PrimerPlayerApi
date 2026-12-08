@@ -248,6 +248,19 @@
 	</dependencyManagement>
 
 	<build>
+		<resources>
+			<resource>
+				<directory>src/main/resources</directory>
+			</resource>
+			<!-- Modo demo (plantilla): el mismo dataset de scripts/db se carga desde la app (classpath:demo/) -->
+			<resource>
+				<directory>scripts/db</directory>
+				<targetPath>demo</targetPath>
+				<includes>
+					<include>02-poblar-base.sql</include>
+				</includes>
+			</resource>
+		</resources>
 		<pluginManagement>
 			<plugins>
 				<plugin>

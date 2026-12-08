@@ -4,7 +4,7 @@
   - Sin URLs, enlaces ni botones: ningún <a href>. Los logos van incrustados (cid:) y no son clickeables.
   - HTML de correo: tablas, estilos en línea, ancho máximo 560 px, todo centrado. Nada de CSS externo ni JavaScript.
   - Todo el texto con th:text (escapado): los nombres de productos los escriben vendedores.
-  Variable: m (MensajeCorreo).
+  Variables: m (MensajeCorreo) y marca (Marca: nombre, eslogan, ciudad y color de acento de la tienda).
 */-->
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <head>
@@ -15,7 +15,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="supported-color-schemes" content="dark">
   <meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no">
-  <title th:text="${m.asuntoCompleto()}">Primer Player</title>
+  <title th:text="${m.asuntoCompleto(marca)}">Primer Player</title>
   <style>
     a[x-apple-data-detectors], u + #cuerpo a, #MessageViewBody a {
       color: inherit !important; text-decoration: none !important; pointer-events: none !important;
@@ -44,7 +44,7 @@
           <!-- Marca -->
           <tr>
             <td align="center" style="padding:6px 0 18px 0;">
-              <img src="cid:logo-pp" width="110" height="73" alt="Primer Player"
+              <img src="cid:logo-pp" width="110" height="73" alt="Primer Player" th:alt="${marca.nombre()}"
                    style="display:block; margin:0 auto; border:0; outline:none; width:110px; height:73px;">
               <img src="cid:logo-letras" width="220" height="42" alt=""
                    style="display:block; margin:12px auto 0 auto; border:0; outline:none; width:220px; height:42px;">
@@ -54,6 +54,7 @@
           <!-- Tarjeta -->
           <tr>
             <td bgcolor="#1b0a38"
+                th:style="|background-color:#1b0a38; border:1px solid #3a1d6b; border-top:4px solid ${marca.colorAcento()}; border-radius:14px;|"
                 style="background-color:#1b0a38; border:1px solid #3a1d6b; border-top:4px solid #c9a227; border-radius:14px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
 
@@ -86,6 +87,7 @@
                            style="margin:0 auto;">
                       <tr>
                         <td align="center" bgcolor="#2a1157"
+                            th:style="|background-color:#2a1157; border:1px solid ${marca.colorAcento()}; border-radius:12px; padding:18px 34px 20px 34px;|"
                             style="background-color:#2a1157; border:1px solid #c9a227; border-radius:12px;
                                    padding:18px 34px 20px 34px;">
                           <div style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif; font-size:12px;
@@ -133,6 +135,7 @@
                           <div style="width:24px; height:24px; border-radius:12px; background-color:#c9a227;
                                       font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif; font-size:13px;
                                       line-height:24px; font-weight:800; color:#1b0a38; text-align:center;"
+                               th:style="|width:24px; height:24px; border-radius:12px; background-color:${marca.colorAcento()}; font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif; font-size:13px; line-height:24px; font-weight:800; color:#1b0a38; text-align:center;|"
                                th:text="${it.count}">1</div>
                         </td>
                         <td valign="top"
@@ -161,8 +164,10 @@
             <td align="center"
                 style="padding:22px 20px 6px 20px; font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
                        font-size:12px; line-height:18px; color:#7d6ba3; text-align:center;">
-              <span style="color:#c9a227; font-weight:700;">Primer Player</span> · Cultura pop, TCG y videojuegos ·
-              San Bernardo<br>
+              <span style="color:#c9a227; font-weight:700;" th:style="|color:${marca.colorAcento()}; font-weight:700;|"
+                    th:text="${marca.nombre()}">Primer Player</span>
+              <th:block th:if="${!#strings.isEmpty(marca.eslogan())}"> · <span th:text="${marca.eslogan()}">Cultura pop, TCG y videojuegos</span></th:block>
+              · <span th:text="${marca.ciudad()}">San Bernardo</span><br>
               Este es un correo automático: no es necesario responderlo.
             </td>
           </tr>

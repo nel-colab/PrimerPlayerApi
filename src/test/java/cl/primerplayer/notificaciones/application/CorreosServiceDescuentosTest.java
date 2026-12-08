@@ -27,7 +27,7 @@ class CorreosServiceDescuentosTest {
     final CorreoEnviadoRepositorio enviados = mock(CorreoEnviadoRepositorio.class);
     final ConsultarUsuarioUseCase usuarios = mock(ConsultarUsuarioUseCase.class);
     final CorreosService service = new CorreosService(correo, enviados, usuarios, mock(EnlacesCuentaUseCase.class),
-            Clock.fixed(Instant.parse("2026-12-01T12:00:00Z"), ZoneOffset.UTC));
+            Clock.fixed(Instant.parse("2026-12-01T12:00:00Z"), ZoneOffset.UTC), cl.primerplayer.shared.api.Marca.porDefecto());
 
     static DescuentoEnRevision evento() {
         Instant t = Instant.parse("2026-12-01T12:00:00Z");

@@ -4,3 +4,5 @@ mvnw text eol=lf
 Dockerfile text eol=lf
 Jenkinsfile text eol=lf
 deploy/** text eol=lf
+# Plantilla para VPS de clientes (Linux): siempre LF
+plantilla/** text eol=lf

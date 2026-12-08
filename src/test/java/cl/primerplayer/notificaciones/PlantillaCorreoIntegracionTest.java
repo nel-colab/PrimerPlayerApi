@@ -57,7 +57,7 @@ class PlantillaCorreoIntegracionTest {
 
     @Test
     void textoPlano_mismoContenido_sinUrls() {
-        String texto = mensaje("Sobre Black Bolt").textoPlano();
+        String texto = mensaje("Sobre Black Bolt").textoPlano(cl.primerplayer.shared.api.Marca.porDefecto());
         assertThat(texto)
                 .startsWith("TÍTULO GRANDE")
                 .contains("Tu código: 482913").contains("Producto: Sobre Black Bolt").contains("1. Paso uno.")

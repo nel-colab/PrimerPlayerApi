@@ -30,6 +30,7 @@ import cl.primerplayer.notificaciones.application.MensajeCorreo.Detalle;
 import cl.primerplayer.notificaciones.application.port.out.EnvioCorreo;
 import cl.primerplayer.notificaciones.infrastructure.CorreoEnviadoRepositorio;
 import cl.primerplayer.shared.api.FechasTienda;
+import cl.primerplayer.shared.api.Marca;
 import cl.primerplayer.ventas.events.PedidoConfirmado;
 import cl.primerplayer.ventas.events.PedidoListoRetiro;
 import lombok.extern.slf4j.Slf4j;
@@ -47,16 +48,17 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 class CorreosService {
 
-    static final String DIRECCION_TIENDA = "Av. Portales Ote. 1126, San Bernardo";
-
     private final EnvioCorreo correo;
     private final CorreoEnviadoRepositorio enviados;
     private final ConsultarUsuarioUseCase usuarios;
     private final EnlacesCuentaUseCase enlaces;
     private final Clock clock;
+    /** Nombre de la tienda y dirección de retiro ({@code pp.marca.*}): cambian con cada tienda de la plantilla. */
+    private final Marca marca;
 
     CorreosService(EnvioCorreo correo, CorreoEnviadoRepositorio enviados, ConsultarUsuarioUseCase usuarios,
-                   EnlacesCuentaUseCase enlaces, Clock clock) {
+                   EnlacesCuentaUseCase enlaces, Clock clock, Marca marca) {
+        this.marca = marca;
         this.correo = correo;
         this.enviados = enviados;
         this.usuarios = usuarios;
@@ -91,7 +93,7 @@ class CorreosService {
                                 "Usa este código para elegir una contraseña nueva:"),
                         new Destacado("Tu código", c.valor(), true, "Vence en " + vigencia(c.vigencia())),
                         List.of(),
-                        List.of("Entra a la web de Primer Player y abre «Iniciar sesión».",
+                        List.of("Entra a la web de " + marca.nombre() + " y abre «Iniciar sesión».",
                                 "Elige «¿Olvidaste tu contraseña?» y luego «Ya tengo un código».",
                                 "Escribe tu correo, este código y tu contraseña nueva."),
                         "¿No fuiste tú? Ignora este correo: tu contraseña no cambiará. Nunca te pediremos este código "
@@ -103,7 +105,7 @@ class CorreosService {
                 c -> new MensajeCorreo(
                         bienvenida ? "¡Bienvenido! Confirma tu correo" : "Tu código para verificar el correo",
                         "Tu código de verificación vence en " + vigencia(c.vigencia()) + ".",
-                        bienvenida ? "¡Bienvenido a Primer Player!" : "Verifica tu correo",
+                        bienvenida ? "¡Bienvenido a " + marca.nombre() + "!" : "Verifica tu correo",
                         saludo(nombre),
                         bienvenida
                                 ? List.of("Gracias por crear tu cuenta. Ya puedes explorar el catálogo y los eventos.",
@@ -113,10 +115,10 @@ class CorreosService {
                         new Destacado("Tu código de verificación", c.valor(), true,
                                 "Vence en " + vigencia(c.vigencia())),
                         List.of(),
-                        List.of("Entra a la web de Primer Player con tu cuenta.",
+                        List.of("Entra a la web de " + marca.nombre() + " con tu cuenta.",
                                 "Ve a «Mi perfil» y elige «Verificar correo».",
                                 "Escribe este código y listo."),
-                        "Si no creaste una cuenta en Primer Player, ignora este correo. Nunca te pediremos este código "
+                        "Si no creaste una cuenta en " + marca.nombre() + ", ignora este correo. Nunca te pediremos este código "
                                 + "por teléfono, WhatsApp ni redes sociales."));
     }
 
@@ -138,9 +140,9 @@ class CorreosService {
                         + "esté listo para retirar en la tienda."),
                 new Destacado("Total pagado", clp(e.total()), false, null),
                 List.of(new Detalle("Pedido", e.codigo()),
-                        new Detalle("Retiro en tienda", DIRECCION_TIENDA)),
+                        new Detalle("Retiro en tienda", marca.direccion())),
                 List.of(),
-                "Puedes ver el detalle en «Mis pedidos», dentro de tu cuenta en la web de Primer Player."));
+                "Puedes ver el detalle en «Mis pedidos», dentro de tu cuenta en la web de " + marca.nombre() + "."));
     }
 
     @Async
@@ -160,7 +162,7 @@ class CorreosService {
                 saludo(cliente.nombre()),
                 List.of("Ya puedes pasar a buscar tu pedido a la tienda.",
                         "Muestra este código al llegar:"),
-                new Destacado("Código de retiro", e.codigo(), false, DIRECCION_TIENDA),
+                new Destacado("Código de retiro", e.codigo(), false, marca.direccion()),
                 items,
                 List.of(),
                 "Si va a retirar otra persona, compártele este código."));
@@ -181,7 +183,7 @@ class CorreosService {
                         new Destacado("Disponible", e.productoNombre(), false, "Unidades limitadas"),
                         List.of(),
                         List.of(),
-                        "Búscalo por su nombre en el catálogo de la web de Primer Player o pregunta por él en la "
+                        "Búscalo por su nombre en el catálogo de la web de " + marca.nombre() + " o pregunta por él en la "
                                 + "tienda. Te avisamos porque activaste la alerta de stock de este producto."));
     }
 
