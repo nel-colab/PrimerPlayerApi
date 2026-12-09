@@ -87,4 +87,30 @@ jobs:
             }
           }
         }
+      };
+      pipelineJob('runagard-web') {
+        description('Pruebas, imágenes y despliegue de runagard-web (rama main → https://web.' + '${DOMINIO}' + ')')
+        properties {
+          githubProjectUrl('https://github.com/' + owner + '/runagard-web')
+          pipelineTriggers {
+            triggers {
+              githubPush()
+            }
+          }
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote {
+                  url('https://github.com/' + owner + '/runagard-web.git')
+                  credentials('github-token')
+                }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
       }
