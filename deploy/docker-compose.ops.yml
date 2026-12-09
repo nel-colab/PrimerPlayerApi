@@ -51,9 +51,10 @@ services:
       SONAR_JDBC_URL: jdbc:postgresql://sonar-db:5432/sonar
       SONAR_JDBC_USERNAME: sonar
       SONAR_JDBC_PASSWORD: ${SONAR_DB_PASSWORD}
-      SONAR_SEARCH_JAVAOPTS: -Xms512m -Xmx512m
-      SONAR_WEB_JAVAOPTS: -Xmx512m
-      SONAR_CE_JAVAOPTS: -Xmx768m
+      # Ajustado para compartir el VPS con Runagard y su demo: sobra para analizar los dos repos.
+      SONAR_SEARCH_JAVAOPTS: -Xms384m -Xmx384m
+      SONAR_WEB_JAVAOPTS: -Xmx384m
+      SONAR_CE_JAVAOPTS: -Xmx512m
       # El webhook del quality gate va a http://jenkins:8080 (IP privada de Docker); SonarQube los bloquea por defecto.
       SONAR_VALIDATEWEBHOOKS: "false"
     ulimits:
@@ -66,7 +67,7 @@ services:
       - sonar_extensions:/opt/sonarqube/extensions
       - sonar_logs:/opt/sonarqube/logs
     networks: [edge, sonar]
-    mem_limit: 2560m
+    mem_limit: 1792m
 
   sonar-db:
     image: postgres:17-alpine
