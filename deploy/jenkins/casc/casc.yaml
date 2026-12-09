@@ -113,4 +113,30 @@ jobs:
             lightweight(true)
           }
         }
+      };
+      pipelineJob('tinta') {
+        description('Pruebas, imágenes y despliegue de Tinta (rama main → https://tatuajes.' + '${DOMINIO}' + ')')
+        properties {
+          githubProjectUrl('https://github.com/' + owner + '/tinta')
+          pipelineTriggers {
+            triggers {
+              githubPush()
+            }
+          }
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote {
+                  url('https://github.com/' + owner + '/tinta.git')
+                  credentials('github-token')
+                }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
       }
