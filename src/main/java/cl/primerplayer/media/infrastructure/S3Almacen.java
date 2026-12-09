@@ -7,6 +7,8 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import cl.primerplayer.media.api.AlmacenNoDisponibleException;
@@ -26,8 +28,10 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 /**
  * Adaptador S3 (MinIO en local, cualquier S3 compatible en producción). Al arrancar crea los buckets si faltan y deja
  * {@code public-media} con lectura pública; si el almacenamiento no está disponible, solo avisa (la API arranca igual).
+ * Corre primero entre los ApplicationRunner: otros (la carga de la demo) suben archivos al arrancar.
  */
 @Component
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @EnableConfigurationProperties(S3Almacen.Props.class)
 @Slf4j
 class S3Almacen implements AlmacenObjetos, ApplicationRunner {

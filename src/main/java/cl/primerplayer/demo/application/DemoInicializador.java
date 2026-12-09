@@ -11,6 +11,8 @@ import java.util.UUID;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -27,8 +29,12 @@ import lombok.extern.slf4j.Slf4j;
  * Solo con {@code pp.demo.activo=true}: al arrancar con la base vacía, la llena con datos ficticios, imágenes grises
  * con su resolución recomendada y una cuenta de prueba por rol. Cada paso es idempotente: si la app se reinicia a
  * medias, el siguiente arranque completa lo que falte y nunca duplica.
+ *
+ * <p>Corre al final de los ApplicationRunner: las imágenes necesitan los buckets que crea S3Almacen al arrancar
+ * (sin orden, en una instalación nueva fallaba la primera vez con "The specified bucket does not exist").
  */
 @Component
+@Order(Ordered.LOWEST_PRECEDENCE)
 @ConditionalOnProperty(name = "pp.demo.activo", havingValue = "true")
 @RequiredArgsConstructor
 @Slf4j
