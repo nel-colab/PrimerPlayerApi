@@ -1,6 +1,6 @@
 {
  "uid": "runagard-web",
- "title": "Runagard · Web y archivos",
+ "title": "Primer Player · Web y archivos",
  "description": "Caddy (HTTPS, tráfico por dominio, códigos y latencia) y MinIO (imágenes y comprobantes).",
  "tags": [
   "runagard"
@@ -832,7 +832,7 @@
  ],
  "links": [
   {
-   "title": "Runagard",
+   "title": "Primer Player",
    "type": "dashboards",
    "tags": [
     "runagard"

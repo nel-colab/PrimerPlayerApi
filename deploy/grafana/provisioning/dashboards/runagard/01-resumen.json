@@ -1,6 +1,6 @@
 {
  "uid": "runagard-resumen",
- "title": "Runagard · Resumen",
+ "title": "Primer Player · Resumen",
  "description": "Vista general: estado de cada servicio, tráfico, recursos, base de datos, CI/CD y errores.",
  "tags": [
   "runagard"
@@ -1848,7 +1848,7 @@
  ],
  "links": [
   {
-   "title": "Runagard",
+   "title": "Primer Player",
    "type": "dashboards",
    "tags": [
     "runagard"
