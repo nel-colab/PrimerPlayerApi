@@ -177,7 +177,9 @@ services:
       - /var/lib/docker/:/var/lib/docker:ro
       - /dev/disk/:/dev/disk:ro
     networks: [monitoreo]
-    mem_limit: 256m
+    # 256m no alcanza con ~35 contenedores en el VPS (otros proyectos incluidos): quedaba al 99 %, releía del
+    # disco sin parar (I/O wait 30-48 %) y arrastraba la carga de todo el servidor.
+    mem_limit: 512m
 
   postgres-exporter:
     # Conexiones, tamaño y actividad de la base de la tienda.
