@@ -15,6 +15,7 @@ scrape_configs:
       - targets: ["node-exporter:9100"]
 
   - job_name: contenedores              # cAdvisor: consumo por contenedor
+    scrape_timeout: 25s                 # con muchos contenedores responde lento; el default (10 s) lo marcaba caído
     static_configs:
       - targets: ["cadvisor:8080"]
 
