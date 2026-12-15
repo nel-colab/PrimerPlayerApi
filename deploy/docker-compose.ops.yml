@@ -166,6 +166,10 @@ services:
     command:
       - --docker_only=true
       - --housekeeping_interval=30s
+      # Sin uso de disco por contenedor: recorrer cada capa tardaba 30-40 s por contenedor en el VPS, cAdvisor
+      # respondía tarde (up=0, "contenedores CAÍDO") y se reiniciaba (~cada 7 h). Ningún panel ni alerta lo usa;
+      # el disco del servidor lo mide node-exporter.
+      - --disable_metrics=disk,diskIO
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
