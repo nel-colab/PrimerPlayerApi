@@ -3,6 +3,25 @@
 # Recargar tras un cambio: docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
 
 {
+	# Registros sin la IP completa: 200.1.2.3 queda 200.1.2.0. Vale para todos los sitios que usan "log" sin formato propio.
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip ip_mask {
+					ipv4 24
+					ipv6 48
+				}
+				request>client_ip ip_mask {
+					ipv4 24
+					ipv6 48
+				}
+				request>headers>X-Forwarded-For delete
+				request>headers>X-Real-Ip delete
+			}
+		}
+	}
+
 	# Métricas de tráfico por dominio (Prometheus las lee de :2020, solo dentro de la red de Docker)
 	metrics {
 		per_host
