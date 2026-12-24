@@ -43,6 +43,7 @@ class SecurityConfig {
                                  "/api/v1/eventos", "/api/v1/eventos/*", "/api/v1/agenda/ocupados",
                                  "/api/v1/arriendos/consolas", "/api/v1/arriendos/disponibilidad",
                                  "/api/v1/banners", "/api/v1/inicio/paneles", "/api/v1/ofertas",
+                                 "/api/v1/concursos", "/api/v1/concursos/**",
                                  "/api/v1/auth/google/config").permitAll()
                 .requestMatchers("/api/v1/openapi.json", "/api/v1/openapi.json/**",
                                  "/swagger-ui.html", "/swagger-ui/**", "/actuator/health", "/actuator/health/**").permitAll()

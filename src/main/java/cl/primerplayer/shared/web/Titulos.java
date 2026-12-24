@@ -59,6 +59,9 @@ public final class Titulos {
             case "google-unavailable" -> "Google no está disponible";
             case "google-email-mismatch" -> "La cuenta de Google tiene otro correo";
             case "google-account-in-use" -> "Cuenta de Google ya vinculada";
+            case "contest-not-editable" -> "El concurso ya no se puede modificar";
+            case "contest-product-busy" -> "El producto ya está en otro concurso";
+            case "contest-contact-exists" -> "El comprador ya fue identificado";
             default -> "Error de negocio";
         };
     }

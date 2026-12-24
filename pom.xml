@@ -147,6 +147,18 @@
 			<artifactId>url-connection-client</artifactId>
 			<version>${awssdk.version}</version>
 		</dependency>
+		<!-- Firma BLS12-381 del número público de drand (sorteo de concursos). Incluye los binarios de Linux y Windows. -->
+		<dependency>
+			<groupId>tech.pegasys</groupId>
+			<artifactId>jblst</artifactId>
+			<version>0.3.18</version>
+			<exclusions>
+				<exclusion>   <!-- solo la usan sus pruebas: aquí no hace falta -->
+					<groupId>*</groupId>
+					<artifactId>*</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
 		<!-- Tareas programadas sin duplicarse entre instancias (tabla shedlock, V5). -->
 		<dependency>
 			<groupId>net.javacrumbs.shedlock</groupId>

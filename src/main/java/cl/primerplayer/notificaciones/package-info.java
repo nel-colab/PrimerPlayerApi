@@ -7,6 +7,7 @@
 @org.springframework.modulith.ApplicationModule(
     displayName = "Notificaciones",
     allowedDependencies = { "shared", "identidad :: api", "identidad :: events", "ventas :: events", "clientes :: events",
-                            "catalogo :: events", "inicio :: events", "eventos :: events" }
+                            "catalogo :: events", "inicio :: events", "eventos :: events",
+                            "concursos :: events" }
 )
 package cl.primerplayer.notificaciones;

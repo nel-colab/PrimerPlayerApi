@@ -16,6 +16,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import cl.primerplayer.catalogo.events.DescuentoEnRevision;
 import cl.primerplayer.catalogo.events.ProductoEnRevision;
 import cl.primerplayer.clientes.events.AlertaStockDisparada;
+import cl.primerplayer.concursos.events.BoletosEmitidos;
+import cl.primerplayer.concursos.events.PremioGanado;
 import cl.primerplayer.eventos.events.EventoEnRevision;
 import cl.primerplayer.identidad.api.ConsultarUsuarioUseCase;
 import cl.primerplayer.identidad.api.EnlacesCuentaUseCase;
@@ -164,6 +166,63 @@ class CorreosService {
                 items,
                 List.of(),
                 "Si va a retirar otra persona, compártele este código."));
+    }
+
+    // ---------- concursos ----------
+
+    /** Comprobante de los boletos: la huella del registro queda en el correo del cliente, fuera de la tienda. */
+    @Async
+    @TransactionalEventListener
+    void alEmitirBoletos(BoletosEmitidos e) {
+        int n = e.boletos().size();
+        enviarUnaVez(e.correo(), "concurso-boletos", e.concurso() + "-" + e.codigoPedido(), new MensajeCorreo(
+                (n == 1 ? "Tu pato ya está en la carrera: " : "Tus patos ya están en la carrera: ") + e.titulo(),
+                "Guarda este correo: es tu comprobante de participación.",
+                n == 1 ? "¡Tienes 1 pato en la carrera!" : "¡Tienes " + n + " patos nuevos en la carrera!",
+                saludo(e.nombre()),
+                List.of("Con tu compra participas en «" + e.titulo() + "». Cada sticker incluye un boleto."),
+                new Destacado(n == 1 ? "Tu boleto" : "Tus boletos", rangos(e.boletos()), false,
+                        "Participante " + e.participante()),
+                List.of(new Detalle("Concurso", e.concurso()),
+                        new Detalle("Compra", e.codigoPedido()),
+                        new Detalle("Huella del registro", e.huella())),
+                List.of(),
+                "La huella permite comprobar que nadie cambió los boletos después de esta compra. Las bases y el "
+                        + "resultado se publican en «Concursos», en la web de Primer Player."));
+    }
+
+    @Async
+    @TransactionalEventListener
+    void alGanarPremio(PremioGanado e) {
+        enviarUnaVez(e.correo(), "concurso-ganador", e.concurso() + "-" + e.boleto(), new MensajeCorreo(
+                "¡Ganaste! " + e.titulo(),
+                "Tu pato llegó a la meta. Te contamos cómo recibir el premio.",
+                "¡Tu pato ganó la carrera!",
+                saludo(e.nombre()),
+                List.of("Tu boleto resultó ganador en «" + e.titulo() + "»."),
+                new Destacado("Tu premio", e.premio(), false, "Boleto " + e.boleto()),
+                List.of(new Detalle("Concurso", e.concurso()), new Detalle("Entrega", DIRECCION_TIENDA)),
+                List.of("Acércate a la tienda con tu cédula de identidad o responde a quien te contacte desde la tienda.",
+                        "Revisa en las bases el plazo para reclamar el premio."),
+                "Nunca te pediremos dinero, claves ni códigos para entregarte el premio."));
+    }
+
+    /** {@code 1–5, 9, 12–13}. */
+    static String rangos(List<Integer> numeros) {
+        List<Integer> orden = numeros.stream().sorted().toList();
+        StringBuilder s = new StringBuilder();
+        int i = 0;
+        while (i < orden.size()) {
+            int desde = orden.get(i);
+            int hasta = desde;
+            while (i + 1 < orden.size() && orden.get(i + 1) == hasta + 1) {
+                hasta++;
+                i++;
+            }
+            s.append(s.isEmpty() ? "" : ", ").append(desde).append(hasta == desde ? "" : "–" + hasta);
+            i++;
+        }
+        return s.toString();
     }
 
     // ---------- catálogo ----------
