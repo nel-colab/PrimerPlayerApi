@@ -7,7 +7,7 @@ import java.util.List;
  * copia que queda fuera de la tienda.
  */
 public record BoletosEmitidos(String correo, String nombre, String concurso, String titulo, String codigoPedido,
-                              String participante, List<Integer> boletos, String huella) {
+                              String participante, List<Integer> boletos, String huella, Animacion animacion) {
 
     public BoletosEmitidos {
         boletos = List.copyOf(boletos);

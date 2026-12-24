@@ -25,6 +25,8 @@ CREATE TABLE concurso (
   inicia_en          TIMESTAMPTZ  NOT NULL,
   cierra_en          TIMESTAMPTZ  NOT NULL,
   sorteo_en          TIMESTAMPTZ  NOT NULL,
+  tematica           VARCHAR(8)   NOT NULL             -- animación; solo cambia el dibujo
+                     CHECK (tematica IN ('PATOS','MAZMORRA','KARTS','TORRE')),
   estado             VARCHAR(9)   NOT NULL DEFAULT 'BORRADOR'
                      CHECK (estado IN ('BORRADOR','PUBLICADO','CERRADO','SORTEADO','CANCELADO')),
   creado_por         BIGINT       NOT NULL REFERENCES usuario(id),
@@ -144,11 +146,11 @@ BEGIN
   END IF;
 
   -- Publicado: todo lo anunciado queda fijo.
-  IF (NEW.codigo, NEW.titulo, NEW.descripcion, NEW.premio, NEW.premio_valor, NEW.premio_imagen_url, NEW.producto_id,
+  IF (NEW.codigo, NEW.tematica, NEW.titulo, NEW.descripcion, NEW.premio, NEW.premio_valor, NEW.premio_imagen_url, NEW.producto_id,
       NEW.producto_nombre, NEW.producto_precio, NEW.bases, NEW.ganadores, NEW.inicia_en, NEW.cierra_en, NEW.sorteo_en,
       NEW.creado_por, NEW.creado_en, NEW.publicado_en, NEW.publicado_por, NEW.ronda, NEW.reglas, NEW.huella_reglas)
      IS DISTINCT FROM
-     (OLD.codigo, OLD.titulo, OLD.descripcion, OLD.premio, OLD.premio_valor, OLD.premio_imagen_url, OLD.producto_id,
+     (OLD.codigo, OLD.tematica, OLD.titulo, OLD.descripcion, OLD.premio, OLD.premio_valor, OLD.premio_imagen_url, OLD.producto_id,
       OLD.producto_nombre, OLD.producto_precio, OLD.bases, OLD.ganadores, OLD.inicia_en, OLD.cierra_en, OLD.sorteo_en,
       OLD.creado_por, OLD.creado_en, OLD.publicado_en, OLD.publicado_por, OLD.ronda, OLD.reglas, OLD.huella_reglas) THEN
     RAISE EXCEPTION 'concurso %: publicado, sus reglas no cambian', OLD.codigo USING ERRCODE = 'restrict_violation';

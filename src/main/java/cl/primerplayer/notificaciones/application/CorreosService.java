@@ -16,6 +16,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import cl.primerplayer.catalogo.events.DescuentoEnRevision;
 import cl.primerplayer.catalogo.events.ProductoEnRevision;
 import cl.primerplayer.clientes.events.AlertaStockDisparada;
+import cl.primerplayer.concursos.events.Animacion;
 import cl.primerplayer.concursos.events.BoletosEmitidos;
 import cl.primerplayer.concursos.events.PremioGanado;
 import cl.primerplayer.eventos.events.EventoEnRevision;
@@ -175,10 +176,11 @@ class CorreosService {
     @TransactionalEventListener
     void alEmitirBoletos(BoletosEmitidos e) {
         int n = e.boletos().size();
+        Animacion a = e.animacion();
         enviarUnaVez(e.correo(), "concurso-boletos", e.concurso() + "-" + e.codigoPedido(), new MensajeCorreo(
-                (n == 1 ? "Tu pato ya está en la carrera: " : "Tus patos ya están en la carrera: ") + e.titulo(),
+                (n == 1 ? "Tu " + a.uno() + " ya está" : "Tus " + a.varios() + " ya están") + " en la " + a.evento() + ": " + e.titulo(),
                 "Guarda este correo: es tu comprobante de participación.",
-                n == 1 ? "¡Tienes 1 pato en la carrera!" : "¡Tienes " + n + " patos nuevos en la carrera!",
+                "¡Tienes " + (n == 1 ? "1 " + a.uno() : n + " " + a.varios() + " nuevos") + " en la " + a.evento() + "!",
                 saludo(e.nombre()),
                 List.of("Con tu compra participas en «" + e.titulo() + "». Cada sticker incluye un boleto."),
                 new Destacado(n == 1 ? "Tu boleto" : "Tus boletos", rangos(e.boletos()), false,
@@ -196,8 +198,8 @@ class CorreosService {
     void alGanarPremio(PremioGanado e) {
         enviarUnaVez(e.correo(), "concurso-ganador", e.concurso() + "-" + e.boleto(), new MensajeCorreo(
                 "¡Ganaste! " + e.titulo(),
-                "Tu pato llegó a la meta. Te contamos cómo recibir el premio.",
-                "¡Tu pato ganó la carrera!",
+                "Tu " + e.animacion().uno() + " llegó al final. Te contamos cómo recibir el premio.",
+                "¡Tu " + e.animacion().uno() + " ganó!",
                 saludo(e.nombre()),
                 List.of("Tu boleto resultó ganador en «" + e.titulo() + "»."),
                 new Destacado("Tu premio", e.premio(), false, "Boleto " + e.boleto()),

@@ -110,7 +110,7 @@ class ConcursosService implements AdministrarConcursosUseCase, ConsultarConcurso
         concursos.actualizar(id, d, p.nombre(), p.precio(), ahora);   // precio vigente al publicar
         long ronda = RedDrand.rondaDesde(d.sorteoEn());
         String reglas = Reglas.texto(c.codigo(), d.titulo(), d.premio(), d.premioValor(), d.ganadores(), d.productoId(),
-                p.precio(), d.iniciaEn(), d.cierraEn(), d.sorteoEn(), ronda, d.bases());
+                p.precio(), d.iniciaEn(), d.cierraEn(), d.sorteoEn(), ronda, d.tematica().name(), d.bases());
         concursos.publicar(id, ronda, reglas, Huellas.sha256(reglas), adminId, ahora);
         return obtener(id);
     }
@@ -167,7 +167,8 @@ class ConcursosService implements AdministrarConcursosUseCase, ConsultarConcurso
             ConcursoVista c = abiertos.get(b.concursoId());
             concursos.contacto(b.participante().id(), contacto, vendedorId, clock.instant());
             eventos.publishEvent(new BoletosEmitidos(contacto.correo(), contacto.nombre(), c.codigo(), c.datos().titulo(),
-                    codigoVenta, b.participante().codigo(), b.boletos(), c.conteo().cabeza()));
+                    codigoVenta, b.participante().codigo(), b.boletos(), c.conteo().cabeza(),
+                    c.datos().tematica().getAnimacion()));
         }
         return deVenta(pedidoId);
     }

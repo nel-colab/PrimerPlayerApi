@@ -163,7 +163,7 @@ class ConcursosIntegracionTest {
         return """
                 {"titulo":"Gran carrera","descripcion":"Corre por una consola","premio":"Consola","premioValor":350000,
                  "premioImagenUrl":"","productoId":%d,"bases":"%s","ganadores":%d,"iniciaEn":"%s","cierraEn":"%s",
-                 "sorteoEn":"%s"}""".formatted(producto, bases, ganadores, inicia, cierra, sorteo);
+                 "sorteoEn":"%s","tematica":"MAZMORRA"}""".formatted(producto, bases, ganadores, inicia, cierra, sorteo);
     }
 
     long crear(String json) throws Exception {
@@ -401,7 +401,7 @@ class ConcursosIntegracionTest {
         // reglas
         for (String cambio : List.of("premio = 'Otro'", "ganadores = 5", "bases = 'x'", "ronda = ronda + 1",
                 "sorteo_en = sorteo_en + interval '1 day'", "cierra_en = cierra_en - interval '1 hour'",
-                "producto_id = producto_id + 1", "huella_reglas = repeat('0', 64)", "estado = 'BORRADOR'",
+                "producto_id = producto_id + 1", "tematica = 'KARTS'", "huella_reglas = repeat('0', 64)", "estado = 'BORRADOR'",
                 "estado = 'CANCELADO'")) {
             rechazado("UPDATE concurso SET " + cambio + " WHERE id = ?", id);
         }
@@ -502,7 +502,7 @@ class ConcursosIntegracionTest {
     void borradorSeEditaSeEliminaYNoEsPublico() throws Exception {
         long id = crear(json(sticker, "pendiente", 1));
         como(admin, cuerpo(put(ADMIN + "/" + id), json(sticker, BASES, 4))).andExpect(status().isOk())
-                .andExpect(jsonPath("$.ganadores").value(4)).andExpect(jsonPath("$.prueba").isEmpty());
+                .andExpect(jsonPath("$.ganadores").value(4)).andExpect(jsonPath("$.tematica").value("MAZMORRA")).andExpect(jsonPath("$.prueba").isEmpty());
         mvc.perform(get(PUBLICO + "/" + codigo(id))).andExpect(status().isNotFound());
         assertThat(texto(mvc.perform(get(PUBLICO)))).doesNotContain(codigo(id));
         como(admin, get(ADMIN)).andExpect(status().isOk());
@@ -529,6 +529,8 @@ class ConcursosIntegracionTest {
         invalido(como(admin, cuerpo(post(ADMIN), json(sticker, BASES, 1, t.plusSeconds(9), t, t.plusSeconds(9999)))), "cierraEn");
         invalido(como(admin, cuerpo(post(ADMIN), json(sticker, BASES, 1, t, t.plusSeconds(60), t.plusSeconds(120)))), "sorteoEn");
         invalido(como(admin, cuerpo(post(ADMIN), json(-1, BASES, 1))), "productoId");
+
+        como(admin, cuerpo(post(ADMIN), json(sticker, BASES, 1).replace("MAZMORRA", "RULETA"))).andExpect(status().isBadRequest());
 
         long corto = crear(json(sticker, "muy cortas", 1));
         invalido(como(admin, post(ADMIN + "/" + corto + "/publicacion")), "bases");

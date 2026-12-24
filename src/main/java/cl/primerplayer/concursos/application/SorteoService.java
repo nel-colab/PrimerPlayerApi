@@ -89,7 +89,7 @@ class SorteoService implements ProcesarConcursosUseCase {
             Contacto p = personas.get(l.boleto().participante());
             if (p != null) {
                 eventos.publishEvent(new PremioGanado(p.correo(), p.nombre(), c.codigo(), c.datos().titulo(),
-                        c.datos().premio(), l.boleto().numero()));
+                        c.datos().premio(), l.boleto().numero(), c.datos().tematica().getAnimacion()));
             }
         });
         log.info("Concurso {} sorteado con la ronda {}: {} boletos, {} lugares", c.codigo(), pulso.ronda(),

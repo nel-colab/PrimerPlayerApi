@@ -10,6 +10,7 @@ import cl.primerplayer.concursos.api.ConcursoVista.EstadoConcurso;
 import cl.primerplayer.concursos.api.ConcursoVista.LugarVista;
 import cl.primerplayer.concursos.api.ConsultarConcursosUseCase.MisBoletos;
 import cl.primerplayer.concursos.api.DatosConcurso;
+import cl.primerplayer.concursos.api.Tematica;
 import cl.primerplayer.concursos.domain.RedDrand;
 import cl.primerplayer.shared.api.FechasTienda;
 import cl.primerplayer.shared.api.ValidacionException;
@@ -39,13 +40,15 @@ public final class ConcursoDtos {
             @NotNull @Min(1) @Max(20) Integer ganadores,
             @NotBlank String iniciaEn,
             @NotBlank String cierraEn,
-            @NotBlank String sorteoEn) {
+            @NotBlank String sorteoEn,
+            @Schema(description = "animación con que se muestra el resultado") @NotNull Tematica tematica) {
 
         public DatosConcurso datos() {
             return new DatosConcurso(titulo.strip(), descripcion == null ? "" : descripcion.strip(), premio.strip(),
                     premioValor, premioImagenUrl == null || premioImagenUrl.isBlank() ? null : premioImagenUrl.strip(),
                     productoId, bases.replace("\r\n", "\n").strip(), ganadores, FechasTienda.parse("iniciaEn", iniciaEn),
-                    FechasTienda.parse("cierraEn", cierraEn), FechasTienda.parse("sorteoEn", sorteoEn));
+                    FechasTienda.parse("cierraEn", cierraEn), FechasTienda.parse("sorteoEn", sorteoEn),
+                    tematica);
         }
     }
 
@@ -85,6 +88,7 @@ public final class ConcursoDtos {
                                    String premio, long premioValor, String premioImagenUrl, long productoId,
                                    String productoNombre, long productoPrecio, String bases, int ganadores,
                                    OffsetDateTime iniciaEn, OffsetDateTime cierraEn, OffsetDateTime sorteoEn,
+                                   Tematica tematica,
                                    Conteo conteo, Prueba prueba, List<LugarVista> resultado) {
 
         public static ConcursoResponse de(ConcursoVista c) {
@@ -92,7 +96,7 @@ public final class ConcursoDtos {
             return new ConcursoResponse(c.id(), c.codigo(), c.estado(), d.titulo(), d.descripcion(), d.premio(),
                     d.premioValor(), d.premioImagenUrl(), d.productoId(), c.productoNombre(), c.productoPrecio(),
                     d.bases(), d.ganadores(), FechasTienda.enZona(d.iniciaEn()), FechasTienda.enZona(d.cierraEn()),
-                    FechasTienda.enZona(d.sorteoEn()), c.conteo(), c.ronda() == null ? null : Prueba.de(c), c.lugares());
+                    FechasTienda.enZona(d.sorteoEn()), d.tematica(), c.conteo(), c.ronda() == null ? null : Prueba.de(c), c.lugares());
         }
     }
 

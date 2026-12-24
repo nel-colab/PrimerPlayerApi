@@ -9,7 +9,7 @@ public final class Reglas {
 
     public static String texto(String codigo, String titulo, String premio, long premioValor, int ganadores,
                                long productoId, long productoPrecio, Instant inicia, Instant cierra, Instant sorteo,
-                               long ronda, String bases) {
+                               long ronda, String tematica, String bases) {
         return String.join("\n",
                 Sorteo.VERSION,
                 "concurso=" + codigo,
@@ -24,6 +24,7 @@ public final class Reglas {
                 "sorteo=" + sorteo,
                 "red=drand-quicknet/" + RedDrand.CADENA,
                 "ronda=" + ronda,
+                "animacion=" + tematica,
                 "bases=" + Huellas.sha256(bases));
     }
 

@@ -111,11 +111,11 @@ class SorteoTest {
     @Test
     void cualquierCambioEnLasBasesCambiaLaHuellaDeLasReglas() {
         assertThat(Huellas.sha256(reglas("bases"))).isNotEqualTo(Huellas.sha256(reglas("bases.")));
-        assertThat(reglas("bases")).contains("titulo=Un título", "ronda=9", "ganadores=1").doesNotContain("Un\n");
+        assertThat(reglas("bases")).contains("titulo=Un título", "ronda=9", "ganadores=1", "animacion=KARTS").doesNotContain("Un\n");
     }
 
     private static String reglas(String bases) {
         Instant t = Instant.parse("2027-01-01T00:00:00Z");
-        return Reglas.texto("C", "Un\n título ", "Premio", 1000, 1, 2, 500, t, t, t, 9, bases);
+        return Reglas.texto("C", "Un\n título ", "Premio", 1000, 1, 2, 500, t, t, t, 9, "KARTS", bases);
     }
 }

@@ -1,8 +1,9 @@
-# Concursos: carrera de patos
+# Concursos
 
-Se vende un sticker físico y cada unidad pagada dentro del plazo incluye un boleto (un pato). El ganador no lo elige la
-tienda ni la animación: sale de una regla fija y de un número que publica la red [drand](https://drand.love) después
-de cerrada la lista.
+Se vende un sticker físico y cada unidad pagada dentro del plazo incluye un boleto. Al preparar el concurso se elige la
+animación (`PATOS`, `MAZMORRA`, `KARTS` o `TORRE`): queda fija al publicar y solo cambia el dibujo y los textos. El
+ganador no lo elige la tienda ni la animación: sale de una regla fija y de un número que publica la red
+[drand](https://drand.love) después de cerrada la lista.
 
 ## Regla (`primer-player-concurso/1`)
 

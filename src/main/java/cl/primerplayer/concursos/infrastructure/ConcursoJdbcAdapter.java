@@ -22,6 +22,7 @@ import cl.primerplayer.concursos.api.ConcursoVista.Conteo;
 import cl.primerplayer.concursos.api.ConcursoVista.EstadoConcurso;
 import cl.primerplayer.concursos.api.ConcursoVista.LugarVista;
 import cl.primerplayer.concursos.api.DatosConcurso;
+import cl.primerplayer.concursos.api.Tematica;
 import cl.primerplayer.concursos.application.port.out.ConcursoRepositorio;
 import cl.primerplayer.concursos.domain.Cadena.Cabeza;
 import cl.primerplayer.concursos.domain.Cadena.Eslabon;
@@ -62,12 +63,12 @@ class ConcursoJdbcAdapter implements ConcursoRepositorio {
                          Instant ahora) {
         return jdbc.queryForObject("""
                 INSERT INTO concurso (codigo, titulo, descripcion, premio, premio_valor, premio_imagen_url, producto_id,
-                  producto_nombre, producto_precio, bases, ganadores, inicia_en, cierra_en, sorteo_en, creado_por,
-                  creado_en, actualizado_en)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+                  producto_nombre, producto_precio, bases, ganadores, inicia_en, cierra_en, sorteo_en, tematica,
+                  creado_por, creado_en, actualizado_en)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
                 """, Long.class, codigo, d.titulo(), d.descripcion(), d.premio(), d.premioValor(), d.premioImagenUrl(),
                 d.productoId(), productoNombre, productoPrecio, d.bases(), d.ganadores(), ts(d.iniciaEn()),
-                ts(d.cierraEn()), ts(d.sorteoEn()), adminId, ts(ahora), ts(ahora));
+                ts(d.cierraEn()), ts(d.sorteoEn()), d.tematica().name(), adminId, ts(ahora), ts(ahora));
     }
 
     @Override
@@ -75,11 +76,11 @@ class ConcursoJdbcAdapter implements ConcursoRepositorio {
         return jdbc.update("""
                 UPDATE concurso SET titulo = ?, descripcion = ?, premio = ?, premio_valor = ?, premio_imagen_url = ?,
                   producto_id = ?, producto_nombre = ?, producto_precio = ?, bases = ?, ganadores = ?, inicia_en = ?,
-                  cierra_en = ?, sorteo_en = ?, actualizado_en = ?
+                  cierra_en = ?, sorteo_en = ?, tematica = ?, actualizado_en = ?
                 WHERE id = ? AND estado = 'BORRADOR'
                 """, d.titulo(), d.descripcion(), d.premio(), d.premioValor(), d.premioImagenUrl(), d.productoId(),
                 productoNombre, productoPrecio, d.bases(), d.ganadores(), ts(d.iniciaEn()), ts(d.cierraEn()),
-                ts(d.sorteoEn()), ts(ahora), id) == 1;
+                ts(d.sorteoEn()), d.tematica().name(), ts(ahora), id) == 1;
     }
 
     @Override
@@ -379,7 +380,7 @@ class ConcursoJdbcAdapter implements ConcursoRepositorio {
         DatosConcurso d = new DatosConcurso(rs.getString("titulo"), rs.getString("descripcion"), rs.getString("premio"),
                 rs.getLong("premio_valor"), rs.getString("premio_imagen_url"), rs.getLong("producto_id"),
                 rs.getString("bases"), rs.getInt("ganadores"), instante(rs, "inicia_en"), instante(rs, "cierra_en"),
-                instante(rs, "sorteo_en"));
+                instante(rs, "sorteo_en"), Tematica.valueOf(rs.getString("tematica")));
         return new ConcursoVista(rs.getLong("id"), rs.getString("codigo"), d, rs.getString("producto_nombre"),
                 rs.getLong("producto_precio"), EstadoConcurso.valueOf(rs.getString("estado")),
                 instante(rs, "publicado_en"), rs.getObject("ronda", Long.class), rs.getString("reglas"),

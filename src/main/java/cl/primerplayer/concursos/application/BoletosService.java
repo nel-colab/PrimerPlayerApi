@@ -145,7 +145,8 @@ class BoletosService {
                     if (u != null) {
                         eventos.publishEvent(new BoletosEmitidos(u.email(), u.nombre(), c.codigo(), c.datos().titulo(),
                                 primera.codigoPedido(), duenos.get(primera).codigo(),
-                                lineas.stream().flatMap(l -> emitidos.get(l).stream()).toList(), huella));
+                                lineas.stream().flatMap(l -> emitidos.get(l).stream()).toList(), huella,
+                                c.datos().tematica().getAnimacion()));
                     }
                 });
     }
