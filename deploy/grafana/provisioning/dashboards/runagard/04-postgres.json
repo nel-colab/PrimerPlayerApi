@@ -1,6 +1,6 @@
 {
  "uid": "runagard-postgres",
- "title": "Runagard · PostgreSQL",
+ "title": "Primer Player · PostgreSQL",
  "description": "Base de datos de la tienda (postgres-exporter) y el pool de conexiones de la API.",
  "tags": [
   "runagard"
@@ -824,7 +824,7 @@
  ],
  "links": [
   {
-   "title": "Runagard",
+   "title": "Primer Player",
    "type": "dashboards",
    "tags": [
     "runagard"

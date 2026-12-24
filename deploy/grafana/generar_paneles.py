@@ -121,7 +121,7 @@ def tablero(uid, titulo, paneles, descripcion="", variables=None, refresco="30s"
         "timezone": "America/Santiago", "refresh": refresco, "schemaVersion": 39, "version": 1,
         "editable": True, "graphTooltip": 1, "time": {"from": desde, "to": "now"},
         "templating": {"list": variables or []}, "panels": paneles,
-        "links": [{"title": "Runagard", "type": "dashboards", "tags": ["runagard"], "asDropdown": True,
+        "links": [{"title": "Primer Player", "type": "dashboards", "tags": ["runagard"], "asDropdown": True,
                    "includeVars": False, "keepTime": True}],
     }
 
@@ -212,7 +212,7 @@ def resumen():
     p.append(fila("Errores recientes en los logs", 50))
     p.append(logs("Errores y excepciones (todos los servicios)", 0, 51, 24, 10,
                   '{proyecto=~"runagard.*"} |~ "(?i)(error|exception|fatal)"'))
-    return tablero("runagard-resumen", "Runagard · Resumen", p,
+    return tablero("runagard-resumen", "Primer Player · Resumen", p,
                    "Vista general: estado de cada servicio, tráfico, recursos, base de datos, CI/CD y errores.")
 
 
@@ -250,7 +250,7 @@ def web():
     p.append(ts("Tráfico de MinIO", 18, 25, 6, 5,
                 [t("sum(rate(minio_s3_traffic_sent_bytes[5m]))", "enviado"),
                  t("sum(rate(minio_s3_traffic_received_bytes[5m]))", "recibido")], "Bps"))
-    return tablero("runagard-web", "Runagard · Web y archivos", p,
+    return tablero("runagard-web", "Primer Player · Web y archivos", p,
                    "Caddy (HTTPS, tráfico por dominio, códigos y latencia) y MinIO (imágenes y comprobantes).")
 
 
@@ -291,7 +291,7 @@ def postgres():
     p.append(ts("Espera para obtener conexión", 12, 22, 12, 8,
                 [t('sum(rate(hikaricp_connections_acquire_seconds_sum{job="api"}[5m])) / clamp_min(sum(rate(hikaricp_connections_acquire_seconds_count{job="api"}[5m])), 1e-9)',
                    "promedio")], "s"))
-    return tablero("runagard-postgres", "Runagard · PostgreSQL", p,
+    return tablero("runagard-postgres", "Primer Player · PostgreSQL", p,
                    "Base de datos de la tienda (postgres-exporter) y el pool de conexiones de la API.")
 
 
@@ -327,7 +327,7 @@ def cicd():
                 [t('sum by (name) (rate(container_cpu_usage_seconds_total{name=~"runagard-ops-(jenkins|sonarqube|sonar-db)-1"}[5m])) * 100',
                    "{{name}}")], "percent"))
     p.append(logs("Logs de Jenkins y SonarQube", 0, 27, 24, 10, '{servicio=~"jenkins|sonarqube"}'))
-    return tablero("runagard-cicd", "Runagard · CI/CD", p,
+    return tablero("runagard-cicd", "Primer Player · CI/CD", p,
                    "Resultado y duración de los pipelines (runagard-api, runagard-front) y consumo de Jenkins/SonarQube.")
 
 
@@ -346,7 +346,7 @@ def logs_tablero():
                ds=LOKI)], "short", ds=LOKI,
             custom={"drawStyle": "bars", "fillOpacity": 70, "stacking": {"mode": "normal"}, "lineWidth": 0}),
          logs("Logs", 0, 7, 24, 22, '{servicio=~"$servicio"} |~ "(?i)$buscar"')]
-    return tablero("runagard-logs", "Runagard · Logs", p,
+    return tablero("runagard-logs", "Primer Player · Logs", p,
                    "Logs de todos los contenedores (Loki). Filtra por servicio y por texto.", variables, desde="now-1h")
 
 
@@ -394,10 +394,10 @@ def main():
     tableros = {
         "01-resumen.json": resumen(),
         "02-web.json": web(),
-        "03-api.json": comunidad(19004, "runagard-api", "Runagard · API (Spring Boot)", ajustar_spring),
+        "03-api.json": comunidad(19004, "runagard-api", "Primer Player · API (Spring Boot)", ajustar_spring),
         "04-postgres.json": postgres(),
-        "05-servidor.json": comunidad(1860, "runagard-servidor", "Runagard · Servidor (VPS)", ajustar_node),
-        "06-contenedores.json": comunidad(14282, "runagard-contenedores", "Runagard · Contenedores"),
+        "05-servidor.json": comunidad(1860, "runagard-servidor", "Primer Player · Servidor (VPS)", ajustar_node),
+        "06-contenedores.json": comunidad(14282, "runagard-contenedores", "Primer Player · Contenedores"),
         "07-cicd.json": cicd(),
         "08-logs.json": logs_tablero(),
     }

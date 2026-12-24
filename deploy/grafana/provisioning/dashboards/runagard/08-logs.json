@@ -1,6 +1,6 @@
 {
  "uid": "runagard-logs",
- "title": "Runagard · Logs",
+ "title": "Primer Player · Logs",
  "description": "Logs de todos los contenedores (Loki). Filtra por servicio y por texto.",
  "tags": [
   "runagard"
@@ -178,7 +178,7 @@
  ],
  "links": [
   {
-   "title": "Runagard",
+   "title": "Primer Player",
    "type": "dashboards",
    "tags": [
     "runagard"

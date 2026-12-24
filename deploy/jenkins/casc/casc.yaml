@@ -87,4 +87,108 @@ jobs:
             }
           }
         }
+      };
+      pipelineJob('runagard-web') {
+        description('Pruebas, imágenes y despliegue de runagard-web (rama main → https://web.' + '${DOMINIO}' + ')')
+        properties {
+          githubProjectUrl('https://github.com/' + owner + '/runagard-web')
+          pipelineTriggers {
+            triggers {
+              githubPush()
+            }
+          }
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote {
+                  url('https://github.com/' + owner + '/runagard-web.git')
+                  credentials('github-token')
+                }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
+      };
+      pipelineJob('tinta') {
+        description('Pruebas, imágenes y despliegue de Tinta (rama main → https://tatuajes.' + '${DOMINIO}' + ')')
+        properties {
+          githubProjectUrl('https://github.com/' + owner + '/tinta')
+          pipelineTriggers {
+            triggers {
+              githubPush()
+            }
+          }
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote {
+                  url('https://github.com/' + owner + '/tinta.git')
+                  credentials('github-token')
+                }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
+      };
+      pipelineJob('flujopro') {
+        description('Pruebas, imagen y despliegue de FlujoPro (rama main → https://flujopro.' + '${DOMINIO}' + ')')
+        properties {
+          githubProjectUrl('https://github.com/' + owner + '/flujopro')
+          pipelineTriggers {
+            triggers {
+              githubPush()
+            }
+          }
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote {
+                  url('https://github.com/' + owner + '/flujopro.git')
+                  credentials('github-token')
+                }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
+      };
+      pipelineJob('lienzo') {
+        description('Pruebas, imágenes y despliegue de Lienzo (rama main → https://lienzo.' + '${DOMINIO}' + ')')
+        properties {
+          githubProjectUrl('https://github.com/' + owner + '/lienzo')
+          pipelineTriggers {
+            triggers {
+              githubPush()
+            }
+          }
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote {
+                  url('https://github.com/' + owner + '/lienzo.git')
+                  credentials('github-token')
+                }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
       }

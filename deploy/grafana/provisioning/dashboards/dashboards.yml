@@ -1,14 +1,42 @@
-# Paneles de Runagard: Grafana los carga al arrancar desde provisioning/dashboards/runagard/*.json
+# Paneles de Primer Player (y de las otras apps del VPS): Grafana los carga al arrancar desde provisioning/dashboards/runagard/*.json
 # (generados con deploy/grafana/generar_paneles.py). Se pueden editar en la interfaz, pero el cambio se pierde al
 # reiniciar: para que dure, edita el script, vuelve a generarlos y haz commit.
 apiVersion: 1
 
 providers:
   - name: runagard
-    folder: Runagard
+    folder: Primer Player
     type: file
     disableDeletion: true
     allowUiUpdates: true
     updateIntervalSeconds: 60
     options:
       path: /etc/grafana/provisioning/dashboards/runagard
+
+  # Otras apps del VPS (generadas con deploy/grafana/generar_paneles_apps.mjs)
+  - name: runagard-web
+    folder: Runagard
+    type: file
+    disableDeletion: true
+    allowUiUpdates: true
+    updateIntervalSeconds: 60
+    options:
+      path: /etc/grafana/provisioning/dashboards/runagard-web
+
+  - name: tinta
+    folder: Tinta
+    type: file
+    disableDeletion: true
+    allowUiUpdates: true
+    updateIntervalSeconds: 60
+    options:
+      path: /etc/grafana/provisioning/dashboards/tinta
+
+  - name: flujopro
+    folder: FlujoPro
+    type: file
+    disableDeletion: true
+    allowUiUpdates: true
+    updateIntervalSeconds: 60
+    options:
+      path: /etc/grafana/provisioning/dashboards/flujopro
