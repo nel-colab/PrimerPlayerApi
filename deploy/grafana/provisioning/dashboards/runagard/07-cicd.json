@@ -1,6 +1,6 @@
 {
  "uid": "runagard-cicd",
- "title": "Runagard · CI/CD",
+ "title": "Primer Player · CI/CD",
  "description": "Resultado y duración de los pipelines (runagard-api, runagard-front) y consumo de Jenkins/SonarQube.",
  "tags": [
   "runagard"
@@ -747,7 +747,7 @@
  ],
  "links": [
   {
-   "title": "Runagard",
+   "title": "Primer Player",
    "type": "dashboards",
    "tags": [
     "runagard"
