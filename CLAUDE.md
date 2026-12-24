@@ -4,10 +4,9 @@ Backend de la tienda Primer Player (San Bernardo, Chile): cultura pop, TCG, vide
 Reemplaza la lógica que hoy vive en el frontend Angular 22 (catálogo, stock, carrito, pedidos, eventos, POS, caja,
 estadísticas, autenticación) y hace cumplir **en el servidor** todas las reglas de negocio.
 
-La arquitectura completa está en `docs/arquitectura.md` (exportada del documento de arquitectura).
-Léela cuando necesites el detalle de una sección (ADR, contrato de API, flujos, seguridad, despliegue).
-El esquema de base de datos ya existe en `src/main/resources/db/migration/` (V1–V6, probado en PostgreSQL):
-es la fuente de verdad del modelo de datos.
+Fuentes de verdad: el esquema está en `src/main/resources/db/migration/`; las dependencias entre módulos, en el
+`package-info.java` de cada uno; el contrato, en `/api/v1/openapi.json`. Si una skill o documento difiere, mandan ellas.
+Los `docs/prompt-*.md` y `docs/estado-integracion.md` son históricos: no los leas para saber el estado actual.
 
 ## Stack
 
@@ -19,11 +18,11 @@ es la fuente de verdad del modelo de datos.
 
 ## Arquitectura en una línea
 
-**Monolito modular**: un solo despliegue, una sola base, 14 módulos de negocio + `shared` bajo `cl.primerplayer`.
+**Monolito modular**: un solo despliegue, una sola base, 16 módulos de negocio + `shared` bajo `cl.primerplayer`.
 No proponer microservicios: stock, pedido y pago deben ocurrir en una sola transacción ACID.
 
 Módulos: `identidad`, `clientes`, `catalogo`, `inventario`, `media`, `eventos`, `ventas`, `checkout`, `pagos`,
-`pos`, `caja`, `reportes`, `notificaciones`, `auditoria` (+ `shared`).
+`pos`, `caja`, `reportes`, `notificaciones`, `auditoria`, `inicio`, `concursos` (+ `shared`).
 
 ## Comandos
 

@@ -1,6 +1,6 @@
 ---
 name: nuevo-modulo-spring
-description: Crea o completa un módulo de negocio del monolito Spring Boot de Primer Player (identidad, catalogo, inventario, media, eventos, ventas, checkout, pagos, pos, caja, reportes, clientes, notificaciones, auditoria) con la estructura de paquetes, entidades, servicios, controladores, DTO, errores y pruebas estándar. Úsala al implementar un módulo nuevo, un caso de uso o un endpoint.
+description: Crea o completa un módulo de negocio del monolito Spring Boot de Primer Player (identidad, catalogo, inventario, media, eventos, ventas, checkout, pagos, pos, caja, reportes, clientes, notificaciones, auditoria, inicio, concursos) con la estructura de paquetes, entidades, servicios, controladores, DTO, errores y pruebas estándar. Úsala al implementar un módulo nuevo, un caso de uso o un endpoint.
 argument-hint: "[modulo] [caso de uso opcional]"
 ---
 
@@ -13,22 +13,22 @@ Argumentos: `$ARGUMENTS` (nombre del módulo y, opcionalmente, el caso de uso o 
 1. Carga la skill `primer-player-dominio` y lee las reglas y endpoints de **este** módulo.
 2. Lee las migraciones en `src/main/resources/db/migration/` de las tablas que el módulo posee.
    Si falta una tabla o columna, usa la skill `migracion-flyway` primero.
-3. Revisa qué expone ya el paquete `api` de los módulos de los que dependes. Dependencias permitidas:
+3. Revisa qué expone ya el paquete `api` de los módulos de los que dependes. Dependencias permitidas
+   (además de `shared`; la fuente de verdad es `allowedDependencies` en su `package-info.java`):
 
 | Módulo | Puede depender de |
 | --- | --- |
-| `identidad` | `shared` |
-| `media` | `shared` |
-| `catalogo` | `media` |
+| `identidad`, `media`, `pagos` | nada más |
+| `catalogo`, `inicio` | `media` |
 | `inventario` | `catalogo` |
-| `eventos` | `media` |
-| `clientes` | `identidad`, `catalogo` |
-| `ventas` | `catalogo`, `inventario`, `eventos`, `identidad` |
-| `pagos` | `media` |
-| `checkout` | `ventas`, `pagos` |
-| `pos` | `ventas`, `pagos`, `inventario` |
-| `caja`, `reportes` | `ventas`, `pagos` (solo lectura) |
-| `notificaciones`, `auditoria` | nadie los usa; solo escuchan eventos |
+| `eventos` | `identidad` |
+| `clientes` | `identidad`, `catalogo`, eventos de `inventario` |
+| `ventas` | `identidad`, `catalogo`, `inventario`, `eventos`, `pagos` |
+| `checkout`, `pos` | `ventas`, `pagos` |
+| `caja` | `ventas`, `pagos`, `identidad` (solo lectura) |
+| `reportes` | `ventas`, `pagos` (solo lectura) |
+| `concursos` | `identidad`, `catalogo`, `ventas` |
+| `notificaciones`, `auditoria` | nadie los usa; `identidad :: api` y eventos de otros módulos |
 
 Si necesitas una dependencia que no está en la tabla, **detente y pregunta**: probablemente es un evento.
 
@@ -36,7 +36,7 @@ Si necesitas una dependencia que no está en la tabla, **detente y pregunta**: p
 
 ```text
 cl/primerplayer/inventario/
-├── package-info.java          # @ApplicationModule(allowedDependencies = {"catalogo"})
+├── package-info.java          # @ApplicationModule(allowedDependencies = {"shared", "catalogo :: api"})
 ├── api/                       # público: interfaces + records + excepciones de negocio
 ├── events/                    # público: records de eventos de dominio
 ├── application/               # servicios @Service @Transactional (implementan api/)
@@ -66,7 +66,7 @@ Plantillas listas para copiar en [plantillas/](plantillas/): `package-info.java.
 
 1. Unitaria del servicio con las reglas (casos felices y cada `code` de error).
 2. Integración con Testcontainers (PostgreSQL real) que verifique las restricciones de la base.
-3. Seguridad: cada endpoint probado con anónimo, CLIENTE, VENDEDOR y ADMIN.
+3. Seguridad: cada endpoint probado con anónimo, CLIENTE, DISENADOR, VENDEDOR y ADMIN.
 4. Si toca stock, cupos o límites: prueba de concurrencia (N hilos, `CountDownLatch`) que demuestre que no hay sobreventa.
 5. `./mvnw verify` debe pasar (incluye `ModularityTest`).
 

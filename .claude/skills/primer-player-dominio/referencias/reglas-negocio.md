@@ -5,6 +5,7 @@
 | Rol | Acceso |
 | --- | --- |
 | `CLIENTE` (frontend: `usuario`) | Tienda pública y su perfil (`/me/**`). Solo ve sus propios pedidos e inscripciones. |
+| `DISENADOR` | Solo banners, paneles del inicio, eventos y subida de imágenes; un ADMIN aprueba lo que propone (V23, V24). |
 | `VENDEDOR` | Panel, stock, eventos, POS y cierre de caja. **No** accede a reportes ni estadísticas. |
 | `ADMIN` | Todo lo anterior + reportes, usuarios internos, auditoría, reembolsos, anulación de ventas POS, cambio de límites ya configurados y **aprobación de productos**. |
 
@@ -33,7 +34,9 @@
 
 1. Nunca negativo. `CHECK (stock >= 0)` en la base.
 2. Se descuenta de forma atómica en la misma transacción que crea el pedido:
-   `UPDATE producto SET stock = stock - :q WHERE id = :id AND eliminado_en IS NULL AND stock >= :q`.
+   `UPDATE producto_variante SET stock = stock - :q WHERE id = :variante AND ... AND stock >= :q` (`StockJpaRepository`).
+   Todo producto tiene al menos una variante; si tiene varias y no se indica cuál → 400 `variant-required`.
+   `producto.stock` es la suma de las activas y la mantiene un trigger: no se escribe a mano.
    0 filas afectadas → error `out-of-stock` (stock = 0) o `stock-limit` (stock < q).
 3. Procesar líneas ordenadas por `producto_id` (y luego `evento_id`) para evitar interbloqueos.
 4. Todo movimiento queda en el kardex `movimiento_stock` con tipo: `VENTA_WEB`, `VENTA_MOSTRADOR`, `AJUSTE`,
@@ -95,9 +98,12 @@ Códigos que el frontend ya mapea:
 
 ## Producto
 
-- Hasta 5 imágenes (`posicion` 0–4), exactamente una portada; cada imagen es archivo subido **o** URL `https://` externa.
+- Hasta 10 imágenes (`posicion` 0–9) y una foto opcional por variante (V31), exactamente una portada; cada imagen es archivo subido **o** URL `https://` externa.
   El servidor **no descarga** URLs externas (evita SSRF).
-- Código de barras: opcional y único. Cualquier rol interno lo define al crear; **después solo ADMIN** puede
+- Código de barras: opcional. Varios productos pueden compartirlo; lo que no se repite entre productos activos es el
+  par código + nombre, sin distinguir mayúsculas, tildes ni espacios de más (`barcode-name-taken`, V22). Si el lector
+  encuentra varios → `barcode-ambiguous` y se elige con `/codigo/{codigo}/variantes`. El código propio de una variante sí
+  es único. Cualquier rol interno lo define al crear; **después solo ADMIN** puede
   agregarlo (si no tenía) o cambiarlo; para VENDEDOR es inmutable (`barcode-immutable`, 409). Formato EAN-8, UPC-A (12) o
   EAN-13 con dígito verificador válido. Productos sin código de fábrica: `POST /admin/productos/codigo-barras` genera
   un **EAN-13 interno** `200` + correlativo de 9 dígitos + verificador (prefijo GS1 200–299, uso interno de la
@@ -105,8 +111,8 @@ Códigos que el frontend ya mapea:
   en 1000), así dos llamadas nunca repiten, y se salta cualquier código ya usado (incluso por productos eliminados).
   No se reserva: queda asignado al guardar el producto. No se aceptan números inventados a mano sin verificador.
 - Descripción con formato simple (párrafos, `## `, `- `); se guarda como texto, nunca HTML.
-- Categoría asignada siempre es una categoría **hoja**. Desde V13 solo hay 5 categorías generales (todas hojas):
-  `tcg`, `figuras`, `venta-videojuegos` (Videojuegos), `consolas` y `accesorios-consolas` (Accesorios); `todos` es
+- Categoría asignada siempre es una categoría **hoja**. Categorías generales (V13, V28; todas hojas):
+  `juegos-de-mesa`, `tcg`, `figuras`, `venta-videojuegos` (Videojuegos), `consolas` y `accesorios-consolas` (Accesorios); `todos` es
   la única agrupadora (navegación, sin filtro). La subdivisión va en los campos del producto, que el catálogo filtra
   como facetas: TCG y Figuras → `franquicia`; Videojuegos → `plataforma` (`PlayStation 5`, `Nintendo Switch`...);
   Consolas → `tipo` (`Venta`, `Usadas`, `Arriendo`); Accesorios → `tipo` (`Controles`, `Audífonos`...). Funko Pop
@@ -143,10 +149,37 @@ ADMIN se aplica directo. Tabla `producto_revision`; a lo más una revisión `PEN
   `review-not-pending`. Dos propuestas simultáneas chocan con el índice único parcial → `version-conflict`.
 - **Aviso por correo a los ADMIN** (evento `catalogo.events.ProductoEnRevision` → `notificaciones`): cuando un
   VENDEDOR crea un producto (o reenvía un alta rechazada) y cuando propone una edición con un **precio distinto** del
-  aprobado. Otros cambios esperan en la bandeja sin correo. Va a cada ADMIN activo, sin baneo y con correo verificado,
-  con un enlace a `/admin/aprobaciones` del frontend. Un correo por revisión y precio propuesto (`correo_enviado`):
+  aprobado. Otros cambios esperan en la bandeja sin correo. Va a cada ADMIN activo, sin baneo y con correo verificado
+  (sin enlaces, como todos los correos). Un correo por revisión y precio propuesto (`correo_enviado`):
   reenviar el mismo precio no repite el aviso; proponer otro precio sí.
 - Pendiente: avisar al vendedor del resultado (aprobado o rechazado con motivo).
+
+## Descuentos (V20, V21)
+
+- Porcentaje de 1 a 90 con inicio y término. Vigente, el precio rebajado (hacia abajo, a la decena) es el que cobran la web y el
+  mostrador. Dos descuentos de un producto no se cruzan en el tiempo (`discount-overlap`).
+- Lo que propone un VENDEDOR no rige hasta que un ADMIN lo aprueba; un cambio de % deja vigente el anterior mientras espera.
+
+## Contenido del inicio y eventos con aprobación (V17, V18, V24)
+
+- Máximo 7 banners (`banner-limit`) y 12 paneles (`panel-limit`). Sus enlaces son rutas internas (`/...`).
+- Lo que propone un DISENADOR queda `PENDIENTE`; una edición sobre algo aprobado se guarda en `propuesta` y sigue rigiendo lo
+  aprobado. Rechazar exige motivo.
+
+## Arriendo de consolas (V27, V30)
+
+- Reservas de 30 o 60 minutos, en medias horas exactas, de martes a domingo y en el horario de cada consola. Dos reservas vigentes
+  de una consola nunca se traslapan (`EXCLUDE` en la base, `rental-slot-taken`). Un cumpleaños o un bloqueo las impide.
+- Se cobra antes de reservar: por web queda `PENDIENTE_PAGO` (ocupa el horario) y pasa a `RESERVADA` o `CANCELADA` según el pago;
+  en mostrador nace `RESERVADA`. Es un ítem `rental` del pedido.
+- Una consola creada o editada por un VENDEDOR espera la aprobación del ADMIN.
+
+## Reembolsos y cambios (V19, solo en la tienda)
+
+- Hasta 30 días, sobre ventas de mostrador o web ya entregadas. Se devuelve el precio original del ítem, nunca más unidades que las
+  vendidas. Valor devuelto = parte usada en un cambio + dinero reembolsado.
+- Estado `BUENO` repone stock; `DANADO` no. Los cupos siempre se liberan. La venta original no cambia de estado: caja y reportes
+  restan el reembolso el día en que ocurre.
 
 ## Pedido
 

@@ -15,8 +15,8 @@ Cambio pedido: `$ARGUMENTS`
 3. **Nunca edites una migración que ya existe** (Flyway falla por checksum en todos los ambientes ya migrados).
    Si algo está mal, se corrige con una migración nueva.
 4. Escribe el SQL con las convenciones de abajo.
-5. Comprueba que aplica desde cero: `./mvnw test -Dtest=MigracionesIT` (Testcontainers ejecuta todas las
-   migraciones sobre un PostgreSQL vacío) o `docker compose up -d && ./mvnw flyway:migrate`.
+5. Comprueba que aplica desde cero: `./mvnw test -Dtest=PrimerPlayerApiApplicationTests` (necesita Docker:
+   Testcontainers levanta un PostgreSQL vacío y al partir la aplicación corren todas las migraciones).
 6. Si agregaste una restricción de negocio, agrega una prueba de integración que demuestre que la base la rechaza.
 
 ## Convenciones

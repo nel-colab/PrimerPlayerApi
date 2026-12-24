@@ -31,11 +31,11 @@ Error `application/problem+json` (RFC 9457), siempre con `code`:
 | `out-of-stock`, `stock-limit`, `event-full`, `event-past`, `item-unavailable`, `purchase-limit`, `invalid-quantity`, `empty` | 409 (422 para `invalid-quantity` y `empty`) |
 | `validation` (con `errors[].field`) | 400 |
 | `payments-mismatch`, `receipt-required`, `transfer-proof-required`, `tcg-card-required`, `cash-change-mismatch` | 422 |
-| `barcode-taken`, `barcode-immutable`, `version-conflict`, `idempotency-conflict` | 409 |
+| `barcode-name-taken`, `barcode-ambiguous`, `barcode-immutable`, `version-conflict`, `idempotency-conflict` | 409 |
 | `slot-taken`, `request-not-pending` | 409 |
 | `product-not-approved`, `review-not-pending`, `review-outdated` | 409 |
 | `google-email-mismatch`, `google-account-in-use` | 409 |
-| `invalid-code` | 400 |
+| `invalid-code`, `variant-required` | 400 |
 | `too-many-attempts` | 429 |
 | `google-unavailable` | 503 |
 | `precondition-required` (falta `If-Match`) | 428 |
@@ -62,7 +62,8 @@ Error `application/problem+json` (RFC 9457), siempre con `code`:
 | POST | `/auth/restablecimiento` | público | `{email, codigo, password}` → 204; 400 `invalid-code`, 429 `too-many-attempts` |
 | GET | `/me` | sesión | `{email, name, role}` con role en minúscula del frontend (`usuario`, `vendedor`, `admin`) |
 | PUT | `/me/password` | sesión | `{actual, nueva}` → 204, revoca otros refresh |
-| GET/POST/PATCH | `/admin/usuarios[/{id}]` | ADMIN | crear, desactivar, cambiar rol de internos |
+| GET | `/admin/usuarios`, `/admin/usuarios/indicadores` | ADMIN | búsqueda e indicadores |
+| PUT/POST/DELETE | `/admin/usuarios/{id}/…` | ADMIN | `roles`, `baneo`, `lista-negra`, `restablecimiento-password`, `verificacion`, `cierre-sesiones` |
 
 ### Cliente (`clientes`, `ventas`, `eventos`)
 
@@ -86,7 +87,7 @@ Recurso de otro cliente → **404** (no revela existencia).
 | --- | --- | --- |
 | GET | `/categorias` | árbol `{slug, titulo, hijos[]}` |
 | GET | `/franquicias` | `string[]` |
-| GET | `/productos` | `categoria` (`tcg`, `figuras`, `venta-videojuegos`, `consolas`, `accesorios-consolas` o `todos`), `q`, `enStock`, `precioMin`, `precioMax`, `tipo[]`, `idioma[]`, `marca[]`, `plataforma[]`, `franquicia[]`, `linea[]`, `sort` = `recomendados` \| `recientes` \| `precio-asc` \| `precio-desc`, `page`, `size` → página + `facets` |
+| GET | `/productos` | `categoria` (`tcg`, `figuras`, `venta-videojuegos`, `consolas`, `accesorios-consolas`, `juegos-de-mesa` o `todos`), `q`, `enStock`, `precioMin`, `precioMax`, `tipo[]`, `idioma[]`, `marca[]`, `plataforma[]`, `franquicia[]`, `linea[]`, `sort` = `recomendados` \| `recientes` \| `precio-asc` \| `precio-desc`, `page`, `size` → página + `facets` |
 | GET | `/productos/destacados?limit=8` | por popularidad |
 | GET | `/productos/{id}`, `/productos/{id}/relacionados` | solo publicados |
 | GET | `/eventos`, `/eventos/{id}` | `tipo`, `desde`, `hasta`; incluye `cuposDisponibles`; cumpleaños con `tiendaCerrada: true` |
@@ -102,7 +103,6 @@ calculadas sobre el resultado filtrado sin la propia faceta.
 | POST | `/carrito/validacion` | público (sesión opcional) | `{lineas:[{type,itemId,quantity}]}` → precios, stock, cupos, `errors[]` por línea |
 | POST | `/checkout` | Con sesión (todos los roles) | `Idempotency-Key` obligatoria → 201 `{pedido, pago:{proveedor, url, token}}` |
 | GET, POST | `/pagos/webpay/retorno` | Transbank | 303 → `/pago/resultado?pedido=PP-...` |
-| POST | `/admin/pedidos/{codigo}/reembolso` | ADMIN | `{monto, motivo}` |
 
 ### Administración (`catalogo`, `inventario`, `media`, `eventos`, `ventas`)
 
@@ -149,6 +149,22 @@ calculadas sobre el resultado filtrado sin la propia faceta.
 | GET | `/admin/caja/{fecha}` | VENDEDOR | resumen del día |
 | PUT | `/admin/caja/{fecha}/cierre` | VENDEDOR | `{fondoInicial, efectivoContado, observaciones}` |
 | GET | `/admin/caja/cierres` | VENDEDOR | historial paginado |
+
+### Módulos agregados después de V16
+
+El rol exacto está en `SecurityConfig` y en el `@PreAuthorize` de cada controlador; los campos, en el OpenAPI.
+
+| Tema | Rutas | Controlador |
+| --- | --- | --- |
+| Menú, ofertas, tipos y editoriales (público) | `/catalogo/menu`, `/ofertas`, `/tipos-producto`, `/editoriales` | `CatalogoPublicoController` |
+| Tipos y editoriales | `/admin/tipos-producto[/{id}]`, `/admin/editoriales[/{id}]` | `AdminTiposProductoController` |
+| Descuentos | `/admin/descuentos[/{id}][/aprobacion \| /rechazo]` | `AdminDescuentosController` |
+| Banners | `/banners`, `/admin/banners[/{id}][/aprobacion \| /rechazo]` | `BannersPublicosController`, `AdminBannersController` |
+| Paneles | `/inicio/paneles`, `/admin/inicio/paneles[/{id}][/aprobacion \| /rechazo]` | `PanelesPublicosController`, `AdminPanelesController` |
+| Arriendos | `/arriendos/consolas`, `/arriendos/disponibilidad`, `/me/arriendos`, `/admin/arriendos/…` | `ArriendosController` |
+| Concursos | `/concursos[/{codigo}][/boletos \| /registro]`, `/me/concursos`, `/admin/concursos/…` | `ConcursosController`, `AdminConcursosController` |
+| Reembolsos | `/admin/pos/ventas/{codigo}/reembolso`, `/admin/pos/reembolsos[/{codigo}]` | `ReembolsosPosController` |
+| Código compartido | `/admin/pos/productos/codigo/{codigo}/variantes` | `PosProductosController` |
 
 ### Reportes y auditoría (solo ADMIN)
 
