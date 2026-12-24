@@ -49,6 +49,17 @@ class ConcursoJdbcAdapter implements ConcursoRepositorio {
               WHERE a.concurso_id = m.concurso_id AND a.boleto = m.boleto AND a.tipo = 'ANULACION')
             """;
 
+    // Consultas completas y constantes: los datos entran siempre como parámetros.
+    private static final String CONCURSO = "SELECT * FROM concurso ";
+    private static final String BOLETOS_DE = """
+            SELECT m.concurso_id, m.boleto, p.id, p.codigo,
+                   (p.cliente_id IS NOT NULL OR EXISTS (SELECT 1 FROM concurso_contacto k
+                     WHERE k.participante_id = p.id)) AS identificado
+            FROM\s""" + VIGENTES;
+    private static final String EN_ORDEN = " ORDER BY m.concurso_id DESC, m.boleto";
+    private static final String BOLETOS_DE_CLIENTE = BOLETOS_DE + " AND p.cliente_id = ?" + EN_ORDEN;
+    private static final String BOLETOS_DE_PEDIDO = BOLETOS_DE + " AND p.pedido_id = ?" + EN_ORDEN;
+
     private final JdbcTemplate jdbc;
 
     // ---------- concurso ----------
@@ -114,22 +125,22 @@ class ConcursoJdbcAdapter implements ConcursoRepositorio {
 
     @Override
     public Optional<ConcursoVista> porId(long id) {
-        return cargar("WHERE id = ?", id).stream().findFirst();
+        return cargar(CONCURSO + "WHERE id = ?", id).stream().findFirst();
     }
 
     @Override
     public Optional<ConcursoVista> porCodigo(String codigo) {
-        return cargar("WHERE codigo = ?", codigo).stream().findFirst();
+        return cargar(CONCURSO + "WHERE codigo = ?", codigo).stream().findFirst();
     }
 
     @Override
     public Optional<ConcursoVista> bloquear(long id) {
-        return cargar("WHERE id = ? FOR UPDATE", id).stream().findFirst();
+        return cargar(CONCURSO + "WHERE id = ? FOR UPDATE", id).stream().findFirst();
     }
 
     @Override
     public List<ConcursoVista> todos() {
-        return cargar("""
+        return cargar(CONCURSO + """
                 ORDER BY CASE estado WHEN 'PUBLICADO' THEN 0 WHEN 'CERRADO' THEN 1 WHEN 'BORRADOR' THEN 2
                   WHEN 'SORTEADO' THEN 3 ELSE 4 END, sorteo_en DESC, id DESC
                 """);
@@ -140,9 +151,8 @@ class ConcursoJdbcAdapter implements ConcursoRepositorio {
         return jdbc.queryForList("SELECT id FROM concurso WHERE estado = ? ORDER BY id", Long.class, estado.name());
     }
 
-    private List<ConcursoVista> cargar(String filtro, Object... args) {
-        List<ConcursoVista> base = jdbc.query("SELECT * FROM concurso " + filtro,
-                (rs, n) -> vista(rs, Conteo.VACIO, List.of()), args);
+    private List<ConcursoVista> cargar(String sql, Object... args) {
+        List<ConcursoVista> base = jdbc.query(sql, (rs, n) -> vista(rs, Conteo.VACIO, List.of()), args);
         if (base.isEmpty()) {
             return base;
         }
@@ -319,24 +329,19 @@ class ConcursoJdbcAdapter implements ConcursoRepositorio {
 
     @Override
     public List<BoletosDe> deCliente(long clienteId) {
-        return boletosDe("p.cliente_id = ?", clienteId);
+        return boletosDe(BOLETOS_DE_CLIENTE, clienteId);
     }
 
     @Override
     public List<BoletosDe> dePedido(long pedidoId) {
-        return boletosDe("p.pedido_id = ?", pedidoId);
+        return boletosDe(BOLETOS_DE_PEDIDO, pedidoId);
     }
 
-    private List<BoletosDe> boletosDe(String filtro, long valor) {
+    private List<BoletosDe> boletosDe(String sql, long valor) {
         Map<Long, BoletosDe> r = new LinkedHashMap<>();
-        jdbc.query("""
-                SELECT m.concurso_id, m.boleto, p.id, p.codigo,
-                       (p.cliente_id IS NOT NULL OR EXISTS (SELECT 1 FROM concurso_contacto k
-                         WHERE k.participante_id = p.id)) AS identificado
-                FROM %s AND %s ORDER BY m.concurso_id DESC, m.boleto
-                """.formatted(VIGENTES, filtro), rs -> {
-                    r.computeIfAbsent(rs.getLong("id"), k -> leerBoletosDe(rs)).boletos().add(rs.getInt("boleto"));
-                }, valor);
+        jdbc.query(sql, rs -> {
+            r.computeIfAbsent(rs.getLong("id"), k -> leerBoletosDe(rs)).boletos().add(rs.getInt("boleto"));
+        }, valor);
         return List.copyOf(r.values());
     }
 
