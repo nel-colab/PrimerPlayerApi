@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import cl.primerplayer.inicio.api.PanelesUseCase.LadoImagen;
+import cl.primerplayer.inicio.application.port.out.AltasContenido;
 import cl.primerplayer.inicio.application.port.out.PanelRepositorio;
 import cl.primerplayer.shared.api.RevisionesRepositorio;
 import cl.primerplayer.shared.infrastructure.RevisionesJdbc;
@@ -29,10 +30,13 @@ class PanelJdbcAdapter implements PanelRepositorio {
     private final JdbcTemplate jdbc;
     @Delegate(types = RevisionesRepositorio.class)
     private final RevisionesJdbc revisiones;
+    @Delegate(types = AltasContenido.class)
+    private final AltasContenidoJdbc altas;
 
     PanelJdbcAdapter(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
         this.revisiones = new RevisionesJdbc(jdbc, "panel_inicio", "TRUE");
+        this.altas = new AltasContenidoJdbc(jdbc, "panel_inicio", LOCK_ALTAS);
     }
 
     @Override
@@ -51,23 +55,6 @@ class PanelJdbcAdapter implements PanelRepositorio {
     }
 
     @Override
-    public void bloquearAltas() {
-        jdbc.query("SELECT pg_advisory_xact_lock(?)", rs -> null, LOCK_ALTAS);
-    }
-
-    @Override
-    public long contar() {
-        Long n = jdbc.queryForObject("SELECT count(*) FROM panel_inicio", Long.class);
-        return n == null ? 0 : n;
-    }
-
-    @Override
-    public int siguienteOrden() {
-        Integer max = jdbc.queryForObject("SELECT max(orden) FROM panel_inicio", Integer.class);
-        return max == null ? 10 : Math.min(max + 10, 9999);
-    }
-
-    @Override
     public long crear(NuevoPanel d) {
         Long id = jdbc.queryForObject("""
                 INSERT INTO panel_inicio (titulo, url, imagen_archivo_id, imagen_lado, orden)
@@ -83,11 +70,6 @@ class PanelJdbcAdapter implements PanelRepositorio {
                                         actualizado_en = ?
                 WHERE id = ?
                 """, d.titulo(), d.url(), d.imagenId(), d.lado().valor(), d.orden(), Timestamp.from(ahora), id);
-    }
-
-    @Override
-    public int eliminar(long id) {
-        return jdbc.update("DELETE FROM panel_inicio WHERE id = ?", id);
     }
 
     private static FilaPanel fila(ResultSet rs) throws SQLException {

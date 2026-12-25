@@ -11,6 +11,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import cl.primerplayer.inicio.application.port.out.AltasContenido;
 import cl.primerplayer.inicio.application.port.out.BannerRepositorio;
 import cl.primerplayer.shared.api.RevisionesRepositorio;
 import cl.primerplayer.shared.infrastructure.RevisionesJdbc;
@@ -28,10 +29,13 @@ class BannerJdbcAdapter implements BannerRepositorio {
     private final JdbcTemplate jdbc;
     @Delegate(types = RevisionesRepositorio.class)
     private final RevisionesJdbc revisiones;
+    @Delegate(types = AltasContenido.class)
+    private final AltasContenidoJdbc altas;
 
     BannerJdbcAdapter(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
         this.revisiones = new RevisionesJdbc(jdbc, "banner", "TRUE");
+        this.altas = new AltasContenidoJdbc(jdbc, "banner", LOCK_ALTAS);
     }
 
     @Override
@@ -48,23 +52,6 @@ class BannerJdbcAdapter implements BannerRepositorio {
     @Override
     public Optional<FilaBanner> porId(long id) {
         return jdbc.query(SELECT + " WHERE id = ?", (rs, n) -> fila(rs), id).stream().findFirst();
-    }
-
-    @Override
-    public void bloquearAltas() {
-        jdbc.query("SELECT pg_advisory_xact_lock(?)", rs -> null, LOCK_ALTAS);
-    }
-
-    @Override
-    public long contar() {
-        Long n = jdbc.queryForObject("SELECT count(*) FROM banner", Long.class);
-        return n == null ? 0 : n;
-    }
-
-    @Override
-    public int siguienteOrden() {
-        Integer max = jdbc.queryForObject("SELECT max(orden) FROM banner", Integer.class);
-        return max == null ? 10 : Math.min(max + 10, 9999);
     }
 
     @Override
@@ -85,11 +72,6 @@ class BannerJdbcAdapter implements BannerRepositorio {
                 WHERE id = ?
                 """, d.titulo(), d.imagenId(), d.url(), Timestamp.from(d.inicio()), Timestamp.from(d.termino()),
                 d.orden(), Timestamp.from(ahora), id);
-    }
-
-    @Override
-    public int eliminar(long id) {
-        return jdbc.update("DELETE FROM banner WHERE id = ?", id);
     }
 
     private static FilaBanner fila(ResultSet rs) throws SQLException {
